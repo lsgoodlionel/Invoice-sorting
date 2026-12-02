@@ -4,7 +4,7 @@ import { groupSections, resolveSection, visibleSections } from './settingsSectio
 describe('settingsSections', () => {
   test('成员看不到管理员分区，推荐好友只在可推荐时出现', () => {
     const member = visibleSections({ isAdmin: false, canRefer: false }).map((s) => s.key);
-    expect(member).toEqual(['general', 'categories', 'projects', 'rules', 'security', 'about']);
+    expect(member).toEqual(['general', 'categories', 'projects', 'rules', 'policies', 'security', 'about']);
 
     const referrer = visibleSections({ isAdmin: false, canRefer: true }).map((s) => s.key);
     expect(referrer).toContain('referral');

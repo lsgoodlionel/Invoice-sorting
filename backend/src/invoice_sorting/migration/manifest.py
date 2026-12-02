@@ -11,7 +11,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 
 from invoice_sorting.common.errors import AppError
-from invoice_sorting.config import DB_FILENAME, LIBRARY_DIRNAME, PACKAGES_DIRNAME
+from invoice_sorting.config import DB_FILENAME, LIBRARY_DIRNAME, PACKAGES_DIRNAME, POLICIES_DIRNAME
 from invoice_sorting.db.default_keywords import KEYWORDS_VERSION
 from invoice_sorting.db.seed import (
     KEYWORDS_VERSION_KEY,
@@ -30,6 +30,7 @@ UNKNOWN_VERSION = "0.0.0"
 SECTION_DATABASE = "database"
 SECTION_LIBRARY = "library"
 SECTION_PACKAGES = "packages"
+SECTION_POLICIES = "policies"
 SECTION_ACCOUNTS = "accounts"
 
 # 单账套导出时附带的登录账号清单（只含密码哈希，账本搬迁设计 2.1）；与数据库同列在清单里、参与校验
@@ -67,6 +68,8 @@ def section_of(relative_path: str) -> str:
         return SECTION_LIBRARY
     if relative_path.startswith(f"{PACKAGES_DIRNAME}/"):
         return SECTION_PACKAGES
+    if relative_path.startswith(f"{POLICIES_DIRNAME}/"):
+        return SECTION_POLICIES
     return SECTION_DATABASE
 
 

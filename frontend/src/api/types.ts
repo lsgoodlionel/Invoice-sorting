@@ -102,6 +102,58 @@ export interface Project {
   name: string;
   owner: string;
   active: boolean;
+  policy_document_ids: number[];
+  starts_on: string | null;
+  ends_on: string | null;
+}
+
+export interface PolicyRule {
+  id: number;
+  article: string;
+  title: string;
+  explanation: string;
+  check_kind: string;
+  config: Record<string, unknown>;
+  severity: 'info' | 'warning';
+  enabled: boolean;
+}
+
+export interface PolicyDocument {
+  id: number;
+  code: string;
+  title: string;
+  issuer: string;
+  level: string;
+  region: string;
+  document_no: string;
+  published_on: string | null;
+  effective_on: string | null;
+  expires_on: string | null;
+  source_url: string;
+  pdf_source_url: string;
+  sha256: string;
+  summary: string;
+  built_in: boolean;
+  active: boolean;
+  pdf_url: string;
+  rules: PolicyRule[];
+}
+
+export interface PolicyFinding {
+  severity: 'info' | 'warning';
+  title: string;
+  message: string;
+  article: string;
+  document_id: number | null;
+}
+
+export interface ApplicablePolicy {
+  id: number;
+  title: string;
+  document_no: string;
+  effective_on: string | null;
+  expires_on: string | null;
+  rules: { article: string; title: string; explanation: string }[];
 }
 
 export interface InvoiceData {
@@ -269,6 +321,8 @@ export interface ExpenseDetail extends ExpenseSummary {
   route_hint: string;
   attachments: Attachment[];
   checklist: ChecklistItem[];
+  policy_review?: PolicyFinding[];
+  applicable_policies?: ApplicablePolicy[];
   timeline: StatusEvent[];
   created_at: string;
   updated_at: string;
@@ -607,6 +661,9 @@ export interface ProjectInput {
   code?: string;
   name: string;
   owner?: string;
+  policy_document_ids?: number[];
+  starts_on?: string | null;
+  ends_on?: string | null;
 }
 
 export interface ChecklistCondition {

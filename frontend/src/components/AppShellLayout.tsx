@@ -4,6 +4,7 @@ import {
   IconBuildingStore,
   IconChartBar,
   IconInbox,
+  IconRoute,
   IconListDetails,
   IconPackage,
   IconSettings,
@@ -25,6 +26,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
+  { to: '/guide', label: '办理导航', icon: IconRoute },
   { to: '/collect', label: '收集', icon: IconInbox },
   { to: '/expenses', label: '清单', icon: IconListDetails },
   { to: '/batches', label: '批次', icon: IconPackage },

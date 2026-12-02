@@ -71,6 +71,53 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(100))
     owner: Mapped[str] = mapped_column(String(50), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    policy_document_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class PolicyDocument(Base):
+    """账套内的科研经费制度原文；内置制度与管理员上传的文件使用同一存储。"""
+
+    __tablename__ = "policy_document"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(100), unique=True)
+    title: Mapped[str] = mapped_column(String(300))
+    issuer: Mapped[str] = mapped_column(String(200), default="")
+    level: Mapped[str] = mapped_column(String(30), default="institution")
+    region: Mapped[str] = mapped_column(String(30), default="")
+    document_no: Mapped[str] = mapped_column(String(100), default="")
+    published_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    effective_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+    pdf_source_url: Mapped[str] = mapped_column(String(1000), default="")
+    file_path: Mapped[str] = mapped_column(String(500))
+    sha256: Mapped[str] = mapped_column(String(64))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    built_in: Mapped[bool] = mapped_column(Boolean, default=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    rules: Mapped[list["PolicyRule"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+
+
+class PolicyRule(Base):
+    """人工核过条款出处的可读规则和有限自动检查。"""
+
+    __tablename__ = "policy_rule"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    policy_document_id: Mapped[int] = mapped_column(ForeignKey("policy_document.id"))
+    article: Mapped[str] = mapped_column(String(100), default="")
+    title: Mapped[str] = mapped_column(String(200))
+    explanation: Mapped[str] = mapped_column(Text, default="")
+    check_kind: Mapped[str] = mapped_column(String(40), default="reference")
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    severity: Mapped[str] = mapped_column(String(20), default="info")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    document: Mapped[PolicyDocument] = relationship(back_populates="rules")
 
 
 class ChecklistRule(Base):

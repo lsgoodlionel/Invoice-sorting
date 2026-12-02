@@ -222,7 +222,7 @@ export function makeBatch(overrides: Partial<BatchDetail> = {}): BatchDetail {
 }
 
 export function makeProject(overrides: Partial<Project> = {}): Project {
-  return { id: 1, code: 'KY-01', name: '科研A', owner: '', active: true, ...overrides };
+  return { id: 1, code: 'KY-01', name: '科研A', owner: '', active: true, policy_document_ids: [], starts_on: null, ends_on: null, ...overrides };
 }
 
 export function makeUser(overrides: Partial<User> = {}): User {

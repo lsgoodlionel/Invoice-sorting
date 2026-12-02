@@ -5,6 +5,7 @@ export type SettingsSectionKey =
   | 'categories'
   | 'projects'
   | 'rules'
+  | 'policies'
   | 'reclassify'
   | 'users'
   | 'referral'
@@ -40,6 +41,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     description: '经费号与项目，记录和批次可按项目归集。' },
   { key: 'rules', label: '凭证清单规则', group: '账本', isAdminEditable: true, isVisible: EVERYONE,
     description: '每类支出需要准备哪些材料。' },
+  { key: 'policies', label: '经费规则', group: '账本', isAdminEditable: true, isVisible: EVERYONE,
+    description: '科研经费管理制度原文、适用范围与清单审核条款。' },
   { key: 'reclassify', label: '分类整理', group: '账本', isVisible: ADMIN_ONLY,
     description: '按最新规则检查已有记录的分类，确认后批量改正。' },
   { key: 'users', label: '用户管理', group: '成员与账号', isVisible: ADMIN_ONLY,

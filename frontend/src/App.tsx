@@ -5,6 +5,7 @@ import { AppShellLayout } from './components/AppShellLayout';
 import { lazyPage } from './lib/lazyPage';
 
 const CollectPage = lazyPage(() => import('./pages/CollectPage'), 'CollectPage');
+const GuidePage = lazyPage(() => import('./pages/GuidePage'), 'GuidePage');
 const ExpensesPage = lazyPage(() => import('./pages/ExpensesPage'), 'ExpensesPage');
 const BatchesPage = lazyPage(() => import('./pages/BatchesPage'), 'BatchesPage');
 const StatsPage = lazyPage(() => import('./pages/StatsPage'), 'StatsPage');
@@ -16,14 +17,15 @@ export function App() {
     <Suspense fallback={<Loader size="sm" m="xl" />}>
       <Routes>
         <Route element={<AppShellLayout />}>
-          <Route index element={<Navigate to="/expenses" replace />} />
+          <Route index element={<Navigate to="/guide" replace />} />
+          <Route path="guide" element={<GuidePage />} />
           <Route path="collect" element={<CollectPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="batches" element={<BatchesPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="platform" element={<PlatformPage />} />
-          <Route path="*" element={<Navigate to="/expenses" replace />} />
+          <Route path="*" element={<Navigate to="/guide" replace />} />
         </Route>
       </Routes>
     </Suspense>

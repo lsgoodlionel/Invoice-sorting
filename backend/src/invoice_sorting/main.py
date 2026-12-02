@@ -57,6 +57,7 @@ from invoice_sorting.migration.jobs import ExportJobStore
 from invoice_sorting.migration.router import router as migration_router
 from invoice_sorting.platform_admin import cli as platform_cli
 from invoice_sorting.platform_admin.router import router as platform_admin_router
+from invoice_sorting.policies.router import router as policies_router
 from invoice_sorting.quota.guard import STATE_SERVICE_KEY as QUOTA_SERVICE_KEY
 from invoice_sorting.quota.guard import quota_write_check
 from invoice_sorting.quota.plans import ensure_default_plan
@@ -69,6 +70,7 @@ from invoice_sorting.stats.router import router as stats_router
 from invoice_sorting.tenancy.runtime import TenantRuntime
 from invoice_sorting.users.router import router as users_router
 from invoice_sorting.users.sync import sync_tenant_mirror
+from invoice_sorting.workflow.router import router as workflow_router
 
 logger = logging.getLogger("invoice_sorting")
 
@@ -145,6 +147,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         batches_router,
         stats_router,
         settings_router,
+        policies_router,
+        workflow_router,
         users_router,
         reclassify_router,
         migration_router,
@@ -163,12 +167,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/system/about")
     def about() -> dict:
-        return ok({
-            "name": "发票账本",
-            "version": app_version(),
-            "deployment": "多账套" if settings.is_saas else "单账套",
-            "manual_url": "/system-manual.pdf",
-        })
+        return ok(
+            {
+                "name": "发票账本",
+                "version": app_version(),
+                "deployment": "多账套" if settings.is_saas else "单账套",
+                "manual_url": "/system-manual.pdf",
+            }
+        )
 
     _mount_frontend(app, settings.frontend_dist or DEFAULT_FRONTEND_DIST)
     return app

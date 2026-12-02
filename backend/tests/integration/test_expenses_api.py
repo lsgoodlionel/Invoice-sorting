@@ -49,7 +49,7 @@ DETAIL_KEYS = {
     "travel_scope", "travel_scope_label", "travel_scope_manual",
     "stay_check_in", "stay_check_out", "travel_dates_missing",
     "issued_on", "created_on", "item_name", "item_name_manual", "unit_price_cents",
-    "quantity", "requires_lab_platform", "trip",
+    "quantity", "requires_lab_platform", "trip", "policy_review", "applicable_policies",
 }  # fmt: skip
 
 

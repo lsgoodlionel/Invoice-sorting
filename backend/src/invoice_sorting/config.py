@@ -14,6 +14,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 INBOX_DIRNAME = "收件箱"
 LIBRARY_DIRNAME = "文件库"
 PACKAGES_DIRNAME = "资料包"
+POLICIES_DIRNAME = "管理制度"
 BACKUP_DIRNAME = "备份"
 TRASH_DIRNAME = ".回收站"
 LOGS_DIRNAME = "日志"

@@ -89,7 +89,8 @@ def test_manifest_records_versions_sections_and_checksums(seeded, tmp_path):
         "rules_version",
         "classification_memory_version",
     }
-    assert set(manifest["sections"]) == {"database", "library", "packages"}
+    assert set(manifest["sections"]) == {"database", "library", "packages", "policies"}
+    assert manifest["sections"]["policies"]["files"] >= 5
     assert manifest["sections"]["library"]["files"] == len(SAMPLE_EXPENSES)
     assert manifest["total_bytes"] == exported.total_bytes
     assert all(len(row["sha256"]) == 64 for row in manifest["files"])
@@ -107,6 +108,20 @@ def test_manifest_checksums_match_archive_content(seeded, tmp_path):
         }
 
     assert digests == {row["path"]: row["sha256"] for row in manifest["files"]}
+
+
+def test_policy_pdfs_survive_tenant_roundtrip(seeded, tmp_path):
+    out = tmp_path / "搬迁包.zip"
+    export_to(seeded, out)
+    import_as(seeded, out, TARGET_SLUG)
+    source = seeded.state.tenants.get(SOURCE_SLUG).settings.data_dir / "管理制度"
+    target = seeded.state.tenants.get(TARGET_SLUG).settings.data_dir / "管理制度"
+    assert sorted(path.name for path in target.glob("*.pdf")) == sorted(
+        path.name for path in source.glob("*.pdf")
+    )
+    assert (target / "shanghai-2023.pdf").read_bytes() == (
+        source / "shanghai-2023.pdf"
+    ).read_bytes()
 
 
 def test_export_does_not_disturb_source_wal(seeded, tmp_path, settings):

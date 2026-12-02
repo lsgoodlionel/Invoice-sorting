@@ -21,7 +21,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from invoice_sorting.common.errors import AppError
-from invoice_sorting.config import DB_FILENAME, Settings
+from invoice_sorting.config import DB_FILENAME, POLICIES_DIRNAME, Settings
 from invoice_sorting.db.models import AppSetting, now
 from invoice_sorting.db.seed import KEYWORDS_VERSION_KEY, MEMORY_VERSION_KEY, RULES_VERSION_KEY
 from invoice_sorting.migration.accounts_file import AccountsFile
@@ -145,7 +145,7 @@ def snapshot_database(engine: Engine, target: Path) -> None:
 def _sources(settings: Settings, snapshot: Path, include_packages: bool) -> list[tuple[Path, str]]:
     """(源文件, 相对租户数据目录的路径)。数据库用快照代替原文件。"""
     items: list[tuple[Path, str]] = [(snapshot, DB_FILENAME)]
-    directories = [settings.library_dir]
+    directories = [settings.library_dir, settings.data_dir / POLICIES_DIRNAME]
     if include_packages:
         directories.append(settings.packages_dir)
     for directory in directories:

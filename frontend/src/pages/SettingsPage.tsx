@@ -9,6 +9,7 @@ import { DiagnosticsSection } from '../components/settings/DiagnosticsSection';
 import { GeneralSettings } from '../components/settings/GeneralSettings';
 import { LedgerTransferSection } from '../components/settings/ledger/LedgerTransferSection';
 import { ProjectManager } from '../components/settings/ProjectManager';
+import { PolicyLibrary } from '../components/settings/PolicyLibrary';
 import { ReferralSection } from '../components/settings/referral/ReferralSection';
 import { ReclassifySection } from '../components/settings/ReclassifySection';
 import { RuleManager } from '../components/settings/RuleManager';
@@ -31,6 +32,7 @@ function renderSection(key: SettingsSectionKey, isReadOnly: boolean): ReactNode 
     case 'categories': return <CategoryManager readOnly={isReadOnly} />;
     case 'projects': return <ProjectManager />;
     case 'rules': return <RuleManager readOnly={isReadOnly} />;
+    case 'policies': return <PolicyLibrary readOnly={isReadOnly} />;
     case 'reclassify': return <ReclassifySection />;
     case 'users': return <UserManager />;
     case 'referral': return <ReferralSection />;

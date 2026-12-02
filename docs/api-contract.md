@@ -197,6 +197,11 @@ type ExpenseDetail = ExpenseSummary & {
   folder_path: string; route_hint: string;
   // invoice_exempt / currency / original_amount_cents 见 ExpenseSummary，均可 POST / PATCH
   attachments: Attachment[]; checklist: ChecklistItem[]; timeline: StatusEvent[];
+  policy_review: { severity: "info" | "warning"; title: string; message: string;
+    article: string; document_id: number | null }[];
+  applicable_policies: { id: number; title: string; document_no: string;
+    effective_on: string | null; expires_on: string | null;
+    rules: { article: string; title: string; explanation: string }[] }[];
   created_at: string; updated_at: string
 }
 
@@ -408,10 +413,21 @@ type Stats = {
 | PUT | `/api/settings` | `{ buyer_name?, buyer_tax_id?, overdue_days?, local_region?, detail_platforms? }` | 同上 |
 | GET/POST | `/api/categories` | POST `{ name, color?, keywords?, route_hint? }` | `Category[]` / `Category` |
 | PATCH/DELETE | `/api/categories/{id}` | DELETE 为归档 | `Category` / `null` |
-| GET/POST | `/api/projects` | POST `{ code?, name, owner? }` | `Project[]` / `Project` |
-| PATCH/DELETE | `/api/projects/{id}` | PATCH `{ code?, name?, owner?, active? }`；DELETE 为停用 | `Project` / `null` |
+| GET/POST | `/api/projects` | POST `{ code?, name, owner?, policy_document_ids?, starts_on?, ends_on? }` | `Project[]` / `Project` |
+| PATCH/DELETE | `/api/projects/{id}` | PATCH `{ code?, name?, owner?, active?, policy_document_ids?, starts_on?, ends_on? }`；DELETE 为停用 | `Project` / `null` |
 | GET/POST | `/api/checklist-rules` | POST `{ category_id|null, attachment_kind, level, condition, hint }` | `ChecklistRule[]` / `ChecklistRule` |
 | PATCH/DELETE | `/api/checklist-rules/{id}` | | `ChecklistRule` / `null` |
+
+制度库与办理导航：
+
+| 方法 | 路径 | 请求 | 返回 data |
+| --- | --- | --- | --- |
+| GET | `/api/policies` | — | 制度元数据、PDF 地址与可读条款列表 |
+| GET | `/api/policies/{id}/file` | `download=1` 时下载，否则在线预览 | PDF 原文 |
+| POST | `/api/policies` | 管理员 multipart PDF，`title` 必填；可带 `issuer,document_no,level,region,source_url,published_on,effective_on,expires_on` | 新制度 |
+| POST | `/api/policies/{id}/rules` | 管理员新增自定义制度条款；内置制度不可改 | 已更新制度 |
+| GET | `/api/workflow/overview` | — | 待归属、缺材料、制度警示、待外发批次、快捷打包项目分组及前 20 条待核对清单 |
+| POST | `/api/workflow/prepare-batch` | `{ project_id: number \| null, duplex?: boolean }` | `{ batch_id, export_id, count, download_url }`；仅含未分批、凭证齐全且无制度警示的记录 |
 
 > 原「数据库快照」接口（`POST /api/backup`、`GET /api/backup/snapshots*`）已移除（404/405）：备份与导出合并为同一个完整包，见下方「账本搬迁」。
 > 升级脚本在升级前自己用 `sqlite3` 备份数据库，不经过网页接口，不受影响。

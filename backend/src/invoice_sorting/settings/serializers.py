@@ -25,6 +25,9 @@ def serialize_project(project: Project) -> dict[str, Any]:
         "name": project.name,
         "owner": project.owner or "",
         "active": bool(project.active),
+        "policy_document_ids": list(project.policy_document_ids or []),
+        "starts_on": project.starts_on.isoformat() if project.starts_on else None,
+        "ends_on": project.ends_on.isoformat() if project.ends_on else None,
     }
 
 
