@@ -23,6 +23,7 @@ from invoice_sorting.config import (
     DB_FILENAME,
     LIBRARY_DIRNAME,
     PACKAGES_DIRNAME,
+    POLICIES_DIRNAME,
     Settings,
 )
 from invoice_sorting.control.members import list_members
@@ -50,6 +51,7 @@ from invoice_sorting.migration.manifest import (
     MSG_NO_DATABASE,
     SECTION_ACCOUNTS,
     SECTION_PACKAGES,
+    SECTION_POLICIES,
     Manifest,
     check_schema_supported,
     parse_manifest,
@@ -216,7 +218,7 @@ def _roll_back_data(runtime: TenantRuntime, slug: str, backup: Path | None) -> N
 def _discard_unpacked(settings: Settings) -> None:
     """回到“什么都没导入”：撤掉刚换进来的数据库、文件库与资料包（备份与收件箱不动）。"""
     _remove_database(settings)
-    for name in (LIBRARY_DIRNAME, PACKAGES_DIRNAME):
+    for name in (LIBRARY_DIRNAME, PACKAGES_DIRNAME, POLICIES_DIRNAME):
         shutil.rmtree(settings.data_dir / name, ignore_errors=True)
     logger.warning("账套数据目录 %s 导入前没有数据库，已撤掉本次解出的内容", settings.data_dir.name)
 
@@ -265,6 +267,8 @@ def _swap_in(settings: Settings, staging: Path, manifest: Manifest) -> None:
     names = [LIBRARY_DIRNAME]
     if SECTION_PACKAGES in manifest.sections():
         names.append(PACKAGES_DIRNAME)
+    if SECTION_POLICIES in manifest.sections():
+        names.append(POLICIES_DIRNAME)
     for name in names:
         _replace_dir(settings.data_dir / name, staging / name)
     staged_db = staging / DB_FILENAME

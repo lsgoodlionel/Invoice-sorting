@@ -76,6 +76,9 @@ def test_projects_crud(client):
         "name": "科研A",
         "owner": "",
         "active": True,
+        "policy_document_ids": [],
+        "starts_on": None,
+        "ends_on": None,
     }
     patched = data(client.patch(f"/api/projects/{project['id']}", json={"owner": "张三"}))
     assert patched["owner"] == "张三"

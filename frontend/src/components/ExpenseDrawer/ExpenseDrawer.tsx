@@ -1,4 +1,4 @@
-import { Divider, Drawer, Group, Loader, Stack, Text } from '@mantine/core';
+import { Alert, Button, Divider, Drawer, Group, Loader, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useSetChecklistState } from '../../api/hooks/attachments';
 import { useExpense, useUploadExpenseAttachments } from '../../api/hooks/expenses';
@@ -55,6 +55,20 @@ function DrawerBody({ expense, onClose }: { expense: ExpenseDetail; onClose: () 
       <TripNotice expense={expense} />
       <StatusSection expense={expense} />
       <ExpenseFields expense={expense} />
+      {expense.project_id !== null && <Section label="经费制度审核">
+        {(expense.applicable_policies ?? []).length === 0 && <Text size="sm" c="dimmed">该项目尚未关联管理制度；请在设置 → 经费项目中选择适用制度。</Text>}
+        {expense.applicable_policies?.map((policy) => <Stack key={policy.id} gap="xs">
+          <Text size="sm" fw={600}>{policy.title} · {policy.document_no}</Text>
+          <Text size="xs" c="dimmed">生效 {policy.effective_on ?? '待核对'}{policy.expires_on ? ` · 有效至 ${policy.expires_on}` : ''}</Text>
+          {policy.rules.map((rule, index) => <Text key={`${rule.article}-${index}`} size="sm">{rule.article} · {rule.title}：{rule.explanation}</Text>)}
+          <Button size="compact-xs" variant="subtle" component="a" href={`/api/policies/${policy.id}/file`} target="_blank">查看制度原文</Button>
+        </Stack>)}
+        {(expense.policy_review ?? []).length === 0 ? <Text size="sm" c="dimmed">当前未发现可自动判定的制度警示；项目相关性、预算科目和单位内部规定仍需复核。</Text> :
+          expense.policy_review?.map((finding, index) => <Alert key={`${finding.document_id}-${index}`} color={finding.severity === 'warning' ? 'orange' : 'gray'} title={`${finding.article} · ${finding.title}`}>
+            <Text size="sm">{finding.message}</Text>
+            {finding.document_id && <Button size="compact-xs" variant="subtle" component="a" href={`/api/policies/${finding.document_id}/file`} target="_blank">查看制度原文</Button>}
+          </Alert>)}
+      </Section>}
       <InvoiceMeta expense={expense} />
       <Section label="凭证清单">
         <ChecklistPanel

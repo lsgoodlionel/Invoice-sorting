@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from invoice_sorting.auth.deps import ADMIN_ONLY
-from invoice_sorting.common.errors import ConflictError, NotFoundError, ok
-from invoice_sorting.db.models import Category, Project
+from invoice_sorting.common.errors import AppError, ConflictError, NotFoundError, ok
+from invoice_sorting.db.models import Category, PolicyDocument, Project
 from invoice_sorting.settings.deps import SessionDep
 from invoice_sorting.settings.schemas import (
     CategoryCreate,
@@ -42,6 +42,23 @@ def _ensure_unique_name(session: Session, name: str, exclude_id: int | None = No
         query = query.where(Category.id != exclude_id)
     if session.scalar(query) is not None:
         raise ConflictError(f"分类名称“{name}”已存在")
+
+
+def _validate_project_policy(
+    session: Session, values: dict[str, Any], project: Project | None = None
+) -> None:
+    starts = values.get("starts_on", project.starts_on if project else None)
+    ends = values.get("ends_on", project.ends_on if project else None)
+    if starts and ends and starts > ends:
+        raise AppError("项目开始日期不能晚于结束日期")
+    ids = values.get("policy_document_ids")
+    if ids is None:
+        return
+    if len(ids) != len(set(ids)):
+        raise AppError("管理制度不能重复关联")
+    found = session.scalars(select(PolicyDocument).where(PolicyDocument.id.in_(ids))).all()
+    if len(found) != len(ids) or any(not row.active for row in found):
+        raise AppError("所选管理制度不存在或已停用")
 
 
 @router.get("/categories")
@@ -87,6 +104,7 @@ def list_projects(session: SessionDep) -> dict[str, Any]:
 
 @router.post("/projects")
 def create_project(body: ProjectCreate, session: SessionDep) -> dict[str, Any]:
+    _validate_project_policy(session, body.model_dump())
     project = Project(**body.model_dump(), active=True)
     session.add(project)
     session.commit()
@@ -96,7 +114,9 @@ def create_project(body: ProjectCreate, session: SessionDep) -> dict[str, Any]:
 @router.patch("/projects/{project_id}")
 def update_project(project_id: int, body: ProjectUpdate, session: SessionDep) -> dict[str, Any]:
     project = _project_or_404(session, project_id)
-    for name, value in present_values(body).items():
+    values = present_values(body, nullable=("starts_on", "ends_on"))
+    _validate_project_policy(session, values, project)
+    for name, value in values.items():
         setattr(project, name, value)
     session.commit()
     return ok(serialize_project(project))

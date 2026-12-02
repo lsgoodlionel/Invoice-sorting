@@ -9,6 +9,7 @@ import pytest
 
 from invoice_sorting import main
 from invoice_sorting.migration.jobs import exports_dir
+from invoice_sorting.policies.catalog import BUILTIN_POLICIES
 from tests.migration_helpers import SAMPLE_EXPENSES, seed_tenant_data
 
 TARGET_SLUG = "cli-copy"
@@ -40,8 +41,8 @@ def test_export_defaults_to_single_tenant(seeded_env, tmp_path, capsys):
     printed = capsys.readouterr().out
     assert out.is_file()
     assert "已导出账套 default" in printed
-    # 数据库 + 附件 + 资料包 + 登录账号清单（单账套才带）
-    assert f"文件 {len(SAMPLE_EXPENSES) + 3} 个" in printed
+    # 数据库 + 附件 + 资料包 + 登录账号清单 + 管理制度原文
+    assert f"文件 {len(SAMPLE_EXPENSES) + 3 + len(BUILTIN_POLICIES)} 个" in printed
     assert "包内含登录账号与密码哈希" in printed
 
 

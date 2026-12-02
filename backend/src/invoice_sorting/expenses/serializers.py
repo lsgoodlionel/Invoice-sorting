@@ -24,6 +24,7 @@ from invoice_sorting.importer.items import item_from_attachment
 from invoice_sorting.importer.lodging import merge_stays
 from invoice_sorting.importer.lodging_summary import travel_cost_lines
 from invoice_sorting.importer.trip import trip_from_items
+from invoice_sorting.policies.review import applicable_policies, review_expense
 from invoice_sorting.settings.service import buyer_identity, region_policy
 from invoice_sorting.users.refs import user_ref
 
@@ -204,6 +205,8 @@ def serialize_expense_detail(session: Session, expense: Expense) -> dict[str, An
             serialize_attachment(attachment, buyer, policy) for attachment in attachments
         ],
         "checklist": [serialize_checklist_item(item) for item in checklist],
+        "policy_review": review_expense(session, expense),
+        "applicable_policies": applicable_policies(session, expense),
         "timeline": [serialize_status_event(event) for event in timeline],
         "created_at": iso_datetime(expense.created_at),
         "updated_at": iso_datetime(expense.updated_at),

@@ -69,7 +69,7 @@ describe('SettingsPage 分区导航', () => {
     renderWithProviders(<SettingsPage />, { route: '/settings' });
 
     await sectionTitle('基本');
-    for (const name of ['基本', '分类', '经费项目', '凭证清单规则', '分类整理', '用户管理', '登录与安全', '备份与搬迁', '运行日志与诊断', '关于系统']) {
+    for (const name of ['基本', '分类', '经费项目', '凭证清单规则', '经费规则', '分类整理', '用户管理', '登录与安全', '备份与搬迁', '运行日志与诊断', '关于系统']) {
       expect(navButton(name)).toBeInTheDocument();
     }
   });

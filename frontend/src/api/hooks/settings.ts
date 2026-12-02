@@ -7,6 +7,7 @@ import type {
   ChecklistRuleInput,
   Project,
   ProjectInput,
+  PolicyDocument,
   Settings,
   SettingsPatch,
 } from '../types';
@@ -20,6 +21,7 @@ export const settingsApi = {
   updateCategory: (id: number, patch: Partial<CategoryInput>) => api.patch<Category>(`/categories/${id}`, patch),
   archiveCategory: (id: number) => api.del<null>(`/categories/${id}`),
   projects: () => api.get<Project[]>('/projects'),
+  policies: () => api.get<PolicyDocument[]>('/policies'),
   createProject: (input: ProjectInput) => api.post<Project>('/projects', input),
   updateProject: (id: number, patch: Partial<ProjectInput & { active: boolean }>) =>
     api.patch<Project>(`/projects/${id}`, patch),
@@ -33,6 +35,7 @@ export const settingsApi = {
 export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: settingsApi.get });
 export const useCategories = () => useQuery({ queryKey: queryKeys.categories, queryFn: settingsApi.categories });
 export const useProjects = () => useQuery({ queryKey: queryKeys.projects, queryFn: settingsApi.projects });
+export const usePolicies = () => useQuery({ queryKey: ['policies'], queryFn: settingsApi.policies });
 export const useChecklistRules = () => useQuery({ queryKey: queryKeys.checklistRules, queryFn: settingsApi.rules });
 
 function useConfigMutation<TVars, TResult>(key: QueryKey, fn: (vars: TVars) => Promise<TResult>) {

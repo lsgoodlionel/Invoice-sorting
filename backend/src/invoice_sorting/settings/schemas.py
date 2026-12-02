@@ -1,5 +1,6 @@
 """设置、分类、经费项目、清单规则的请求体校验。"""
 
+from datetime import date
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
@@ -58,6 +59,9 @@ class ProjectCreate(BaseModel):
     code: str = Field(default="", max_length=NAME_MAX)
     name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX)
     owner: str = Field(default="", max_length=NAME_MAX)
+    policy_document_ids: list[int] = Field(default_factory=list, max_length=30)
+    starts_on: date | None = None
+    ends_on: date | None = None
 
 
 class ProjectUpdate(BaseModel):
@@ -67,6 +71,9 @@ class ProjectUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=PROJECT_NAME_MAX)
     owner: str | None = Field(default=None, max_length=NAME_MAX)
     active: bool | None = None
+    policy_document_ids: list[int] | None = Field(default=None, max_length=30)
+    starts_on: date | None = None
+    ends_on: date | None = None
 
 
 MAX_KEYWORDS = 20
