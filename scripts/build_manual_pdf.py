@@ -79,7 +79,7 @@ def main() -> None:
     first_step_in_chapter = False
     for line in lines[4:]:
         if line.startswith("## "):
-            first_step_in_chapter = line.startswith(("## 18.", "## 19.", "## 20."))
+            first_step_in_chapter = line.startswith(("## 18.", "## 19.", "## 20.", "## 22."))
             if first_step_in_chapter:
                 story.append(PageBreak())
             story.append(Paragraph(escape(line[3:]), HEADING))
