@@ -29,8 +29,7 @@ function routes(status: unknown, extra: Record<string, unknown> = {}) {
 
 const MEMBER_CONTEXT = { user: MEMBER_USER, isAdmin: false, authEnabled: true };
 
-/** 侧栏导航里的分区按钮（窄屏下拉的同名 option 不算）。 */
-const navButton = (name: string) => screen.queryByRole('button', { name });
+const navTab = (name: string) => screen.queryByRole('tab', { name });
 const sectionTitle = (name: string) => screen.findByRole('heading', { level: 2, name });
 
 describe('SettingsPage 分区导航', () => {
@@ -49,7 +48,7 @@ describe('SettingsPage 分区导航', () => {
     routes(AUTHENTICATED);
     renderWithProviders(<SettingsPage />, { route: '/settings' });
 
-    await user.click(await screen.findByRole('button', { name: '用户管理' }));
+    await user.click(await screen.findByRole('tab', { name: '用户管理' }));
 
     expect(await sectionTitle('用户管理')).toBeInTheDocument();
     expect(await screen.findByTestId('user-row-2')).toBeInTheDocument();
@@ -64,13 +63,43 @@ describe('SettingsPage 分区导航', () => {
     expect(await screen.findByRole('button', { name: '新增分类' })).toBeInTheDocument();
   });
 
+  test('分类页内展开整理工具，检查旧记录', async () => {
+    const user = userEvent.setup();
+    routes(AUTHENTICATED, { 'GET /api/reclassify/preview': [] });
+    renderWithProviders(<SettingsPage />, { route: '/settings' });
+
+    expect(screen.getByRole('tablist', { name: '设置分区' })).toBeInTheDocument();
+    expect(navTab('分类整理')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '分类' }));
+    await user.click(screen.getByRole('button', { name: '分类整理' }));
+    await user.click(await screen.findByRole('button', { name: '检查分类' }));
+    expect(await screen.findByText('所有记录的分类都与最新规则一致')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '新增分类' })).toBeInTheDocument();
+  });
+
+  test('管理员旧书签直达展开的分类整理', async () => {
+    routes(AUTHENTICATED);
+    renderWithProviders(<SettingsPage />, { route: '/settings?section=reclassify' });
+    expect(navTab('分类')).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: '检查分类' })).toBeInTheDocument();
+  });
+
+  test('成员打开整理书签只能查看分类', async () => {
+    const { calls } = routes(AUTHENTICATED_MEMBER);
+    renderWithProviders(<SettingsPage />, { route: '/settings?section=reclassify', currentUser: MEMBER_CONTEXT });
+    expect(await screen.findByText('差旅')).toBeInTheDocument();
+    expect(screen.queryByText('分类整理')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '新增分类' })).not.toBeInTheDocument();
+    expect(calls.some((call) => call.url.startsWith('/api/reclassify'))).toBe(false);
+  });
+
   test('管理员能看到全部系统分区', async () => {
     routes(AUTHENTICATED);
     renderWithProviders(<SettingsPage />, { route: '/settings' });
 
     await sectionTitle('基本');
-    for (const name of ['基本', '分类', '经费项目', '凭证清单规则', '经费规则', '分类整理', '用户管理', '登录与安全', '备份与搬迁', '运行日志与诊断', '关于系统']) {
-      expect(navButton(name)).toBeInTheDocument();
+    for (const name of ['基本', '分类', '经费项目', '凭证清单规则', '经费规则', '用户管理', '登录与安全', '备份与搬迁', '运行日志与诊断', '关于系统']) {
+      expect(navTab(name)).toBeInTheDocument();
     }
   });
 });
@@ -84,7 +113,7 @@ describe('SettingsPage permissions', () => {
     expect(screen.getByText('仅管理员可修改')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '保存设置' })).not.toBeInTheDocument();
     for (const name of ['用户管理', '分类整理', '备份与搬迁', '运行日志与诊断']) {
-      expect(navButton(name)).not.toBeInTheDocument();
+      expect(navTab(name)).not.toBeInTheDocument();
     }
     expect(calls.some((c) => c.url === '/api/users')).toBe(false);
   });
@@ -102,10 +131,10 @@ describe('SettingsPage permissions', () => {
     routes(AUTHENTICATED_MEMBER);
     renderWithProviders(<SettingsPage />, { route: '/settings', currentUser: MEMBER_CONTEXT });
 
-    await user.click(await screen.findByRole('button', { name: '经费项目' }));
+    await user.click(await screen.findByRole('tab', { name: '经费项目' }));
     expect(await screen.findByRole('button', { name: '新增项目' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '登录与安全' }));
+    await user.click(screen.getByRole('tab', { name: '登录与安全' }));
     expect(await screen.findByRole('button', { name: '修改密码' })).toBeInTheDocument();
   });
 
@@ -144,7 +173,7 @@ describe('SettingsPage 推荐好友', () => {
     const { calls } = routes(AUTHENTICATED_MEMBER);
     renderWithProviders(<SettingsPage />, { route: '/settings?section=referral', currentUser: MEMBER_CONTEXT });
     expect(await sectionTitle('基本')).toBeInTheDocument();
-    expect(navButton('推荐好友')).not.toBeInTheDocument();
+    expect(navTab('推荐好友')).not.toBeInTheDocument();
     expect(calls.some((c) => c.url.startsWith('/api/referrals'))).toBe(false);
   });
 });
