@@ -104,6 +104,8 @@ export function RuleModal({ editing, onClose, apply = false }: { apply?: boolean
           />
         </SimpleGrid>
         <Text size="xs" c="dimmed">发票内容：发票的税收分类、商品名称、销售方，以及记录的商家与摘要。外地：开票地区不等于设置中的本地地区；已带明细平台见“通用设置”；免发票记录：境外消费等无法取得发票的记录。</Text>
+        <TagsInput label="适用企业（任一）" description="输入完整名称并回车，最多 20 个。支出发票购买方、当前账套名称或账套购方抬头任一相符即匹配。留空表示不限。"
+          value={draft.enterpriseNames} maxTags={20} maxLength={200} onChange={(enterpriseNames) => patch({ enterpriseNames })} />
         <Textarea label="提示文字" autosize minRows={2} value={draft.hint} onChange={(e) => patch({ hint: e.currentTarget.value })} />
         {apply && <Textarea label="申请理由" required maxLength={500} value={reason} onChange={e => setReason(e.currentTarget.value)} />}
         {(apply ? applyChange.error : save.error) && <Text c="red">{(apply ? applyChange.error : save.error)?.message}</Text>}

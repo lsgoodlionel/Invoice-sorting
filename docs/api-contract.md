@@ -436,7 +436,9 @@ type Stats = {
 > 原「数据库快照」接口（`POST /api/backup`、`GET /api/backup/snapshots*`）已移除（404/405）：备份与导出合并为同一个完整包，见下方「账本搬迁」。
 > 升级脚本在升级前自己用 `sqlite3` 备份数据库，不经过网页接口，不受影响。
 
-`ChecklistRule = { id, category_id: number|null, attachment_kind, level, condition: { amount_gte?: number, amount_lt?: number, is_online?: boolean, is_nonlocal?: boolean, detail_platform?: boolean, content_keywords?: string[], exclude_keywords?: string[] }, hint }`
+`ChecklistRule = { id, category_id: number|null, attachment_kind, level, condition: { amount_gte?: number, amount_lt?: number, is_online?: boolean, is_nonlocal?: boolean, detail_platform?: boolean, enterprise_names?: string[], content_keywords?: string[], exclude_keywords?: string[] }, hint }`
+
+`enterprise_names` 可省略。配置时接受 1 至 20 个企业全称，每个 1 至 200 字符。任一关联发票的购买方、当前账套名称或该账套的购方抬头与列表中任一全称一致时满足此条件。忽略首尾空白。
 
 条件全部满足才触发：`is_nonlocal` 为外地发票；`detail_platform` 为销售方属于已带明细平台；`invoice_exempt` 为免发票记录；`content_keywords` 为发票内容（税收分类、商品名称、销售方）或记录商家、摘要包含任一关键词（每个 1–20 字，最多 20 个），`exclude_keywords` 为包含任一关键词则不触发。默认规则（版本 5）：差旅交通的“订单明细”仅在含“住宿/酒店/宾馆/旅馆/民宿/客栈”时必需（酒店订单），“行程单”对这些住宿发票不触发。版本 6：同条件下“往来交通凭证”（`transport`）必需，提示“往返酒店所在地与本地的火车/飞机/汽车/轮船票或行程单”；该项在记录有 `transport` 类型附件，或有 details.vehicle 非空的发票（交通票发票）时视为已有。旧库启动时追加一次（幂等）。默认新增通用规则：`{ is_nonlocal: true, detail_platform: false }` → 订单明细（必需），提示“外地发票需附网购订单截图（京东、当当、圆迈等已带明细平台可免）；非网购外地购品需随差旅报销并说明”。
 

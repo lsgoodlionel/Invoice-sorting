@@ -17,6 +17,7 @@ from invoice_sorting.settings.schemas import AppSettingsUpdate, present_values
 from invoice_sorting.settings.service import (
     REGION_KEYS,
     get_app_settings,
+    has_enterprise_rules,
     update_app_settings,
 )
 
@@ -41,7 +42,9 @@ def write_settings(
 ) -> dict[str, Any]:
     before = get_app_settings(session)
     values = update_app_settings(session, **present_values(body))
-    if any(before[key] != values[key] for key in REGION_KEYS):
+    if any(before[key] != values[key] for key in REGION_KEYS - {"buyer_name"}) or (
+        before["buyer_name"] != values["buyer_name"] and has_enterprise_rules(session)
+    ):
         refresh_open_expenses(session, config)
     if before["local_region"] != values["local_region"]:
         refresh_auto_travel_scopes(session, values["local_region"])

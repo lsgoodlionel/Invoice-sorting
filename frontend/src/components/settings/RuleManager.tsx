@@ -45,7 +45,7 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
                 <Table.Td>{categoryName(rule.category_id)}</Table.Td>
                 <Table.Td>{ATTACHMENT_KIND_LABELS[rule.attachment_kind]}</Table.Td>
                 <Table.Td><Badge size="sm" variant={rule.level === 'required' ? 'light' : 'outline'} color={rule.level === 'required' ? 'ink' : 'gray'}>{rule.level === 'required' ? '必需' : '建议'}</Badge></Table.Td>
-                <Table.Td><Text size="xs" className="num">{describeCondition(rule.condition)}</Text></Table.Td>
+                <Table.Td><Text size="xs" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{describeCondition(rule.condition)}</Text></Table.Td>
                 <Table.Td><Text size="xs" c="dimmed" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{rule.hint}</Text></Table.Td>
                 <Table.Td>
                   <Group gap={4} justify="flex-end" wrap="nowrap">

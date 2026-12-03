@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from invoice_sorting.checklist.regions import (
     DEFAULT_POLICY,
     RegionPolicy,
+    expense_invoices,
     is_detail_platform,
     is_nonlocal,
 )
@@ -55,7 +56,11 @@ def _keywords_match(condition: dict[str, Any], expense: Expense) -> bool:
 
 
 def condition_matches(
-    condition: dict[str, Any] | None, expense: Expense, policy: RegionPolicy = DEFAULT_POLICY
+    condition: dict[str, Any] | None,
+    expense: Expense,
+    policy: RegionPolicy = DEFAULT_POLICY,
+    *,
+    tenant_name: str = "",
 ) -> bool:
     """condition 中所有键都满足才触发；空条件总是触发。policy 提供本地地区与明细平台。"""
     condition = condition or {}
@@ -63,6 +68,14 @@ def condition_matches(
         return False
     if "amount_lt" in condition and expense.amount_cents >= int(condition["amount_lt"]):
         return False
+    if names := condition.get("enterprise_names"):
+        candidates = [
+            policy.buyer_name,
+            tenant_name,
+            *(inv.buyer_name for inv in expense_invoices(expense)),
+        ]
+        if not any(name and name.strip() in names for name in candidates):
+            return False
     flags = (
         ("is_online", lambda: bool(expense.is_online)),
         ("is_nonlocal", lambda: is_nonlocal(expense, policy.local_region)),
@@ -102,7 +115,16 @@ def evaluate_rules(session: Session, expense: Expense) -> list[ChecklistRule]:
     policy = region_policy(session)
     merged: dict[str, ChecklistRule] = {}
     for rule in rules:
-        if not condition_matches(rule.condition, expense, policy):
+        if (
+            rule.condition
+            and rule.condition.get("enterprise_names")
+            and "tenant_name" not in session.info
+        ):
+            resolve = session.info.get("resolve_tenant_name")
+            session.info["tenant_name"] = resolve() if resolve else ""
+        if not condition_matches(
+            rule.condition, expense, policy, tenant_name=session.info.get("tenant_name", "")
+        ):
             continue
         kind = rule.attachment_kind
         merged[kind] = _merge(merged[kind], rule) if kind in merged else rule

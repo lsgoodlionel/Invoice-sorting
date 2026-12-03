@@ -672,6 +672,7 @@ export interface ProjectInput {
 }
 
 export interface ChecklistCondition {
+  enterprise_names?: string[];
   amount_gte?: number;
   amount_lt?: number;
   is_online?: boolean;

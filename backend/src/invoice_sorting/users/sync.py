@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from invoice_sorting.control.members import Member, list_members
 from invoice_sorting.control.repository import find_tenant
 from invoice_sorting.tenancy.deps import load_tenant
+from invoice_sorting.tenancy.enterprise import bind_tenant_name
 from invoice_sorting.tenancy.runtime import TenantContext
 from invoice_sorting.users.mirror import sync_member_mirror, sync_members_mirror
 
@@ -31,6 +32,8 @@ def sync_member_into_session(business: Session, member: Member) -> None:
 
 def sync_tenant_mirror(control_factory: sessionmaker[Session], context: TenantContext) -> None:
     """租户业务库首次加载：按控制库中的 membership 补齐镜像。"""
+
+    bind_tenant_name(control_factory, context)
     with control_factory() as control:
         tenant = find_tenant(control, context.slug)
         members = list_members(control, tenant.id) if tenant is not None else []

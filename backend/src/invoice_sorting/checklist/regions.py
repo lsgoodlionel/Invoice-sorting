@@ -16,6 +16,7 @@ class RegionPolicy:
 
     local_region: str = DEFAULT_LOCAL_REGION
     detail_platforms: tuple[str, ...] = DEFAULT_DETAIL_PLATFORMS
+    buyer_name: str = ""
 
 
 DEFAULT_POLICY = RegionPolicy()

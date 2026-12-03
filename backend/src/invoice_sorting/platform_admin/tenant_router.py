@@ -7,9 +7,11 @@ from typing import Any
 
 from fastapi import APIRouter, Query, Request
 
+from invoice_sorting.auth.context import acting_as
 from invoice_sorting.common.errors import ok
 from invoice_sorting.control.deps import ControlSessionDep
 from invoice_sorting.control.platform_deps import PLATFORM_ADMIN_ONLY
+from invoice_sorting.expenses.recompute import refresh_open_expenses
 from invoice_sorting.platform_admin.members import mirror_member
 from invoice_sorting.platform_admin.schemas import TenantCreate, TenantUpdate
 from invoice_sorting.platform_admin.serializers import serialize_invite, serialize_tenant
@@ -25,6 +27,7 @@ from invoice_sorting.platform_admin.tenants import (
     require_tenant,
     update_tenant,
 )
+from invoice_sorting.settings.service import has_enterprise_rules
 from invoice_sorting.users.serializers import serialize_member
 
 router = APIRouter(prefix="/api/platform", tags=["平台账套"], dependencies=PLATFORM_ADMIN_ONLY)
@@ -90,10 +93,18 @@ def patch_tenant(
     slug: str, body: TenantUpdate, request: Request, control: ControlSessionDep
 ) -> dict[str, Any]:
     """改名、改套餐、改到期日、停用/恢复/关闭。"""
-    tenant = update_tenant(control, require_tenant(control, slug), body)
+    tenant = require_tenant(control, slug)
+    renamed = body.name is not None and tenant.name != body.name
+    tenant = update_tenant(control, tenant, body)
     payload = _view(describe(control, tenant))
     should_release = not is_runnable(tenant)
     control.commit()
+    if renamed:
+        context = request.app.state.tenants.get(slug)
+        with acting_as(None), context.session_factory() as session:
+            if has_enterprise_rules(session):
+                refresh_open_expenses(session, context.settings, note="账套名称变更")
+                session.commit()
     if should_release:
         _release(request, slug)
     return ok(payload)

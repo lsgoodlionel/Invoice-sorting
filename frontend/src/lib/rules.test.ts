@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { buildCondition, conditionSwitches, describeCondition, INVOICE_EXEMPT_OPTIONS } from './rules';
 
-const EMPTY_INPUT = { amountGte: null, amountLt: null, isOnlineOnly: false, isNonlocalOnly: false, excludeDetailPlatform: false, invoiceExempt: 'any' as const, contentKeywords: [] as string[], excludeKeywords: [] as string[] };
+const EMPTY_INPUT = { amountGte: null, amountLt: null, isOnlineOnly: false, isNonlocalOnly: false, excludeDetailPlatform: false, invoiceExempt: 'any' as const, enterpriseNames: [], contentKeywords: [] as string[], excludeKeywords: [] as string[] };
 
 describe('rule conditions', () => {
   test('describeCondition', () => {
@@ -28,9 +28,9 @@ describe('rule conditions', () => {
 
   test('conditionSwitches reads flags back from a stored condition', () => {
     expect(conditionSwitches({ is_nonlocal: true, detail_platform: false, is_online: true })).toEqual({
-      isOnlineOnly: true, isNonlocalOnly: true, excludeDetailPlatform: true, invoiceExempt: 'any', contentKeywords: [], excludeKeywords: [],
+      isOnlineOnly: true, isNonlocalOnly: true, excludeDetailPlatform: true, invoiceExempt: 'any', enterpriseNames: [], contentKeywords: [], excludeKeywords: [],
     });
-    expect(conditionSwitches({})).toEqual({ isOnlineOnly: false, isNonlocalOnly: false, excludeDetailPlatform: false, invoiceExempt: 'any', contentKeywords: [], excludeKeywords: [] });
+    expect(conditionSwitches({})).toEqual({ isOnlineOnly: false, isNonlocalOnly: false, excludeDetailPlatform: false, invoiceExempt: 'any', enterpriseNames: [], contentKeywords: [], excludeKeywords: [] });
   });
 
   test('invoice exempt condition is described, encoded and read back', () => {
