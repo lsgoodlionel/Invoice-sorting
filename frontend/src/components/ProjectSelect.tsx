@@ -16,6 +16,7 @@ const CREATE_VALUE = '__create_project__';
 const CREATE_LABEL = '＋ 新建经费项目';
 
 function projectLabel(project: Project): string {
+  if (project.region) return `${project.name} · ${project.region}`;
   return project.code ? `${project.code} ${project.name}` : project.name;
 }
 

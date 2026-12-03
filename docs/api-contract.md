@@ -413,10 +413,12 @@ type Stats = {
 | PUT | `/api/settings` | `{ buyer_name?, buyer_tax_id?, overdue_days?, local_region?, detail_platforms? }` | 同上 |
 | GET/POST | `/api/categories` | POST `{ name, color?, keywords?, route_hint? }` | `Category[]` / `Category` |
 | PATCH/DELETE | `/api/categories/{id}` | DELETE 为归档 | `Category` / `null` |
-| GET/POST | `/api/projects` | POST `{ code?, name, owner?, policy_document_ids?, starts_on?, ends_on? }` | `Project[]` / `Project` |
-| PATCH/DELETE | `/api/projects/{id}` | PATCH `{ code?, name?, owner?, active?, policy_document_ids?, starts_on?, ends_on? }`；DELETE 为停用 | `Project` / `null` |
+| GET/POST | `/api/projects` | POST `{ name, region?, code?, owner?, policy_document_ids?, starts_on?, ends_on? }` | `Project[]` / `Project` |
+| PATCH/DELETE | `/api/projects/{id}` | PATCH `{ name?, region?, code?, owner?, active?, policy_document_ids?, starts_on?, ends_on? }`；DELETE 为停用 | `Project` / `null` |
 | GET/POST | `/api/checklist-rules` | POST `{ category_id|null, attachment_kind, level, condition, hint }` | `ChecklistRule[]` / `ChecklistRule` |
 | PATCH/DELETE | `/api/checklist-rules/{id}` | | `ChecklistRule` / `null` |
+
+项目表单必填名称与立项地区，旧客户端可省略地区。旧库升级将地区补为空并保留已有字段。写入和返回的 `policy_document_ids` 仅表示人工关联，改名或补地区不会清除。只读 `policy_matches` 以制度 ID 为键，值与清单制度的 `match_kind` 一致。明确计划 (program)、单位及类型 (institution)、人工确认 (manual) 和历史关联 (legacy) 参与审查。仅地区建议 (region) 不触发审查，可在项目编辑中确认。
 
 制度库与办理导航：
 
@@ -584,7 +586,7 @@ type ImportReport = {              // 由导入引擎给出；预览与结果同
 | 发票 | 发票号码 | 视为同一张发票，跳过 |
 | 记录 | 某张发票号码已在本地记录上；或 金额 + 支出日期 + 商家（去空白）相同且附件有交集；两边都无附件时再比摘要 | 跳过（报告写明对应的本地记录 #id） |
 | 记录（冲突） | 附件已属于本地某条记录，但金额/日期/商家对不上 | 整条不导入，记为冲突，人工核对 |
-| 分类 / 经费项目 | 名称（去空白） | 复用本地；包内多出的关键词记为冲突“未采纳” |
+| 分类 / 经费项目 | 名称（去空白），项目另比立项地区，新增项目不沿用源账套制度编号 | 复用本地；包内多出的关键词记为冲突“未采纳” |
 | 凭证规则 | 分类 + 附件类型 + 条件 | 相同跳过；要求或提示不同记为冲突、保留本地 |
 | 商家/商品记忆 | 键 | 同分类跳过；不同分类记为冲突、保留本地 |
 | 批次 | 创建时间相同且名称相同或为“名称（来自 …）” | 沿用本地（重复导入幂等）；否则新增，重名时改为“名称（来自 来源账套）” |

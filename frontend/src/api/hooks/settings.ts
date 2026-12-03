@@ -1,3 +1,4 @@
+import { invalidateWorkflow } from './invalidate';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type {
@@ -44,7 +45,7 @@ function useConfigMutation<TVars, TResult>(key: QueryKey, fn: (vars: TVars) => P
     mutationFn: fn,
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: key });
-      await client.invalidateQueries({ queryKey: queryKeys.expenses });
+      await invalidateWorkflow(client);
     },
   });
 }

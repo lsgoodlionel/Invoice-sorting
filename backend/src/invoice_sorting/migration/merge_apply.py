@@ -104,7 +104,9 @@ def apply_catalog(
         categories[package_id] = created.id
     projects = dict(plan.projects)
     for package_id in plan.new_projects:
-        created = Project(**copy_columns(pkg.get(Project, package_id), frozenset({"id"})))
+        created = Project(
+            **copy_columns(pkg.get(Project, package_id), frozenset({"id", "policy_document_ids"}))
+        )
         db.add(created)
         db.flush()
         projects[package_id] = created.id

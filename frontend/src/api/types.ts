@@ -97,6 +97,8 @@ export interface Category {
 }
 
 export interface Project {
+  policy_matches?: Record<string, string>;
+  region?: string;
   id: number;
   code: string;
   name: string;
@@ -148,6 +150,7 @@ export interface PolicyFinding {
 }
 
 export interface ApplicablePolicy {
+  match_kind?: string;
   id: number;
   title: string;
   document_no: string;
@@ -659,6 +662,7 @@ export interface CategoryInput {
 }
 
 export interface ProjectInput {
+  region?: string;
   code?: string;
   name: string;
   owner?: string;

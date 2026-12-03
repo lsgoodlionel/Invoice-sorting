@@ -1,10 +1,11 @@
-"""基于项目显式关联的制度审查；只自动判断可由账本字段客观验证的条件。"""
+"""基于项目匹配或历史关联的制度审查；只自动判断可由账本字段客观验证的条件。"""
 
 import unicodedata
 
 from sqlalchemy.orm import Session
 
 from invoice_sorting.db.models import Expense, PolicyDocument
+from invoice_sorting.policies.matching import matches
 
 
 def applicable_policies(session: Session, expense: Expense) -> list[dict]:
@@ -12,13 +13,14 @@ def applicable_policies(session: Session, expense: Expense) -> list[dict]:
     if project is None:
         return []
     result = []
-    for document_id in project.policy_document_ids or []:
+    for document_id, kind in matches(session, project).items():
         document = session.get(PolicyDocument, document_id)
         if document is None:
             continue
         result.append(
             {
                 "id": document.id,
+                "match_kind": kind,
                 "title": document.title,
                 "document_no": document.document_no,
                 "effective_on": document.effective_on.isoformat()
@@ -69,7 +71,9 @@ def review_expense(session: Session, expense: Expense) -> list[dict]:
             }
         )
     texts = (_normalize(expense.item_name or ""), _normalize(expense.summary or ""))
-    for document_id in project.policy_document_ids or []:
+    for document_id, kind in matches(session, project).items():
+        if kind == "region":
+            continue
         document = session.get(PolicyDocument, document_id)
         if document is None:
             continue

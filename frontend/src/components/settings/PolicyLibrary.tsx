@@ -29,7 +29,7 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
     }),
     onSuccess: async () => {
       setTitle(''); setExplanation(''); setArticle(''); setKeywords(''); setAmount('');
-      await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), invalidateWorkflow(client)]);
+      await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]);
     },
   });
   return <Stack gap="xs">
@@ -77,7 +77,7 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
       if (expiresOn) form.append('expires_on', expiresOn);
       return request<PolicyDocument>('/policies', { method: 'POST', form });
     },
-    onSuccess: async (saved) => { setOpened(String(saved.id)); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), invalidateWorkflow(client)]); },
+    onSuccess: async (saved) => { setOpened(String(saved.id)); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]); },
   });
   return <Stack gap="md">
     <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目匹配制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>

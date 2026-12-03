@@ -147,11 +147,15 @@ def _plan_projects(
     new: list[int] = []
     report = SectionBuilder()
     for project in pkg.scalars(select(Project).order_by(Project.id)):
-        local_id = index.projects_by_name.get(compact(project.name))
+        local_id = index.projects_by_name.get((compact(project.name), project.region))
         label = f"经费项目「{project.name}」"
         if local_id is None:
             new.append(project.id)
-            report.add(ACTION_ADDED, label)
+            report.add(
+                ACTION_ADDED,
+                label,
+                "历史制度编号不跨账本沿用，请核对立项地区" if project.policy_document_ids else "",
+            )
         else:
             matched[project.id] = local_id
             report.add(ACTION_SKIPPED, label, "本地已有同名项目")

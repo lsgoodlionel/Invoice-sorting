@@ -99,7 +99,7 @@ def archive_category(category_id: int, session: SessionDep) -> dict[str, Any]:
 @router.get("/projects")
 def list_projects(session: SessionDep) -> dict[str, Any]:
     rows = session.scalars(select(Project).order_by(Project.id))
-    return ok([serialize_project(row) for row in rows])
+    return ok([serialize_project(row, session) for row in rows])
 
 
 @router.post("/projects")
@@ -108,7 +108,7 @@ def create_project(body: ProjectCreate, session: SessionDep) -> dict[str, Any]:
     project = Project(**body.model_dump(), active=True)
     session.add(project)
     session.commit()
-    return ok(serialize_project(project))
+    return ok(serialize_project(project, session))
 
 
 @router.patch("/projects/{project_id}")
@@ -119,7 +119,7 @@ def update_project(project_id: int, body: ProjectUpdate, session: SessionDep) ->
     for name, value in values.items():
         setattr(project, name, value)
     session.commit()
-    return ok(serialize_project(project))
+    return ok(serialize_project(project, session))
 
 
 @router.delete("/projects/{project_id}")
