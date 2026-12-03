@@ -12,6 +12,8 @@ def test_builtin_pdfs_and_project_review(client):
     assert {item["code"] for item in policies} == {
         "national-rnd-2025",
         "nsfc-2021",
+        "nsfc-integrity-2026",
+        "nssf-2021",
         "nsfc-2026",
         "shanghai-2023",
         "beijing-2021",
@@ -125,3 +127,47 @@ def test_custom_pdf_rule_and_clean_shortcut_batch(client):
         ).status_code
         == 400
     )
+
+
+def test_existing_builtin_upgrades_in_place(session, settings):
+    from invoice_sorting.db.models import PolicyDocument
+    from invoice_sorting.policies.seed import seed_policies
+
+    seed_policies(session, settings)
+    doc = session.query(PolicyDocument).filter_by(code="nsfc-2021").one()
+    rule = next(r for r in doc.rules if r.check_kind == "keyword_review")
+    rule.config = {"keywords": ["罚款"]}
+    rule.enabled = False
+    session.commit()
+    count = len(doc.rules)
+    seed_policies(session, settings)
+    seed_policies(session, settings)
+    session.refresh(rule)
+    assert "投资" in rule.config["keywords"]
+    assert not rule.enabled
+    assert len(doc.rules) == count
+
+
+def test_integrity_effective_boundary(client):
+    policies = client.get("/api/policies").json()["data"]
+    doc = next(p for p in policies if p["code"] == "nsfc-integrity-2026")
+    project = client.post(
+        "/api/projects",
+        json={
+            "name": "清单测试",
+            "policy_document_ids": [doc["id"]],
+        },
+    ).json()["data"]
+    for day, expected in [
+        ("2026-12-31", set()),
+        ("2027-01-01", {"清单十（三）（四）", "清单三（三）"}),
+    ]:
+        expense = make_expense(
+            client,
+            project_id=project["id"],
+            merchant="商家",
+            cents=100,
+            spent_on=day,
+            summary="论文 翻译与ｕ盘",
+        )
+        assert {r["article"] for r in expense["policy_review"]} == expected

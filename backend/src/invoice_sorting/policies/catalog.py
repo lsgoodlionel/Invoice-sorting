@@ -22,7 +22,7 @@ class BuiltinPolicy:
     rules: tuple[dict, ...]
 
 
-PROHIBITED = ["罚款", "捐款", "赞助", "偿还债务"]
+PROHIBITED = ["罚款", "捐款", "赞助", "投资", "偿还债务"]
 
 BUILTIN_POLICIES = (
     BuiltinPolicy(
@@ -251,6 +251,110 @@ BUILTIN_POLICIES = (
                 "config": {"keywords": ["罚款", "捐款", "赞助"]},
                 "severity": "warning",
             },
+        ),
+    ),
+)
+
+
+def _clause(article: str, title: str, explanation: str, *words: str) -> dict:
+    return {
+        "article": article,
+        "title": title,
+        "explanation": explanation,
+        "check_kind": "keyword_review" if words else "reference",
+        "severity": "warning" if words else "info",
+        "config": {"keywords": list(words)} if words else {},
+    }
+
+
+_NSFC_NOTICE = "https://www.nsfc.gov.cn/p1/2871/2874/2884/145959.html"
+BUILTIN_POLICIES += (
+    BuiltinPolicy(
+        code="nsfc-integrity-2026",
+        filename="nsfc-integrity-2026.pdf",
+        title="国家自然科学基金项目资金违规行为调查处理办法及资金违规行为清单",
+        issuer="国家自然科学基金委员会",
+        level="ministerial",
+        region="全国",
+        document_no="国科金发诚〔2026〕764号",
+        published_on=date(2026, 11, 13),
+        effective_on=date(2027, 1, 1),
+        expires_on=None,
+        source_url=_NSFC_NOTICE,
+        pdf_source_url=_NSFC_NOTICE,
+        summary="基金委官网全文转排。清单未单列实施日，自动提示采用办法第五十二条实施日。",
+        rules=(
+            _clause(
+                "清单三（二）", "教育经费支出", "核对是否应由教育经费承担。", "论文答辩", "学生培养"
+            ),
+            _clause(
+                "清单三（三）",
+                "通用办公条件",
+                "核对是否列入直接费用。特殊学科专业打印、邮寄或专用科研设备入库等例外，须负责人说明并经依托单位审核同意。",
+                "打印纸",
+                "硒鼓",
+                "优盘",
+                "U盘",
+                "移动硬盘",
+                "个人计算机",
+                "办公软件",
+            ),
+            _clause(
+                "清单三（四）（五）",
+                "劳务和咨询费",
+                "核对标准、发放范围、工资性收入及咨询专家与课题的关系。",
+            ),
+            _clause(
+                "清单三（六）",
+                "知识产权维护费用",
+                "核对是否属于维护阶段，区分申请费用。",
+                "专利年费",
+                "专利维持",
+                "知识产权维护",
+                "专利维护",
+            ),
+            _clause(
+                "清单十（三）（四）",
+                "论文服务费用",
+                "核对合同和交付物，排查购买、代写代投及论文润色、编辑、翻译或修改费用。",
+                "购买论文",
+                "代写",
+                "代投",
+                "润色",
+                "论文编辑",
+                "论文翻译",
+                "论文修改",
+            ),
+            _clause("清单十（五）", "投稿期刊", "按投稿时有关部门的黑名单及预警名单核查发表费用。"),
+        ),
+    ),
+    BuiltinPolicy(
+        code="nssf-2021",
+        filename="nssf-2021.pdf",
+        title="国家社会科学基金项目资金管理办法",
+        issuer="财政部、全国哲学社会科学工作领导小组",
+        level="ministerial",
+        region="全国",
+        document_no="财教〔2021〕237号",
+        published_on=date(2021, 11, 4),
+        effective_on=date(2021, 11, 4),
+        expires_on=None,
+        source_url="https://www.mof.gov.cn/gp/xxgkml/kjs/202111/t20211109_3764552.htm",
+        pdf_source_url="https://www.mof.gov.cn/gp/xxgkml/kjs/202111/P020211109609657284465.doc",
+        summary="国家社科基金项目。财政部附件全文转为 PDF，审核起点取发布页发文时间。",
+        rules=(
+            _clause("第十一条", "直接费用范围", "核对业务费、劳务费和设备费与项目实施的直接关系。"),
+            _clause(
+                "第二十七条",
+                "野外考察和数据采集",
+                "无法取得发票或财政票据时，确保真实性后可按实际发生额报销。",
+            ),
+            _clause(
+                "第三十六条（八）",
+                "禁止列支费用",
+                "核对是否属于个人负担费用、罚款、捐款、赞助、投资或偿还债务。",
+                *PROHIBITED,
+            ),
         ),
     ),
 )

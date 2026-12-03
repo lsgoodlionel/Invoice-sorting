@@ -1,5 +1,7 @@
 """基于项目显式关联的制度审查；只自动判断可由账本字段客观验证的条件。"""
 
+import unicodedata
+
 from sqlalchemy.orm import Session
 
 from invoice_sorting.db.models import Expense, PolicyDocument
@@ -33,6 +35,10 @@ def applicable_policies(session: Session, expense: Expense) -> list[dict]:
     return result
 
 
+def _normalize(value: str) -> str:
+    return "".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
 def review_expense(session: Session, expense: Expense) -> list[dict]:
     project = expense.project
     if project is None:
@@ -62,7 +68,7 @@ def review_expense(session: Session, expense: Expense) -> list[dict]:
                 "document_id": None,
             }
         )
-    text = " ".join((expense.item_name or "", expense.summary or ""))
+    texts = (_normalize(expense.item_name or ""), _normalize(expense.summary or ""))
     for document_id in project.policy_document_ids or []:
         document = session.get(PolicyDocument, document_id)
         if document is None:
@@ -84,7 +90,11 @@ def review_expense(session: Session, expense: Expense) -> list[dict]:
             if not rule.enabled:
                 continue
             if rule.check_kind == "keyword_review":
-                hits = [word for word in rule.config.get("keywords", []) if word and word in text]
+                hits = [
+                    word
+                    for word in dict.fromkeys(rule.config.get("keywords", []))
+                    if (term := _normalize(word)) and any(term in text for text in texts)
+                ]
                 if not hits:
                     continue
                 message = f"摘要或名称命中“{'、'.join(hits)}”。{rule.explanation}"

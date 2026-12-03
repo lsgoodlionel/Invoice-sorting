@@ -1,4 +1,4 @@
-"""把核验过的原文 PDF 和规则幂等导入账套。管理员修改过的条目不覆盖。"""
+"""把核验过的原文 PDF 和规则幂等导入账套。同步只读内置规则，保留启停状态和自建制度。"""
 
 import hashlib
 import shutil
@@ -33,6 +33,18 @@ def seed_policies(session: Session, settings: Settings) -> None:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
         existing = session.scalar(select(PolicyDocument).where(PolicyDocument.code == spec.code))
         if existing is not None:
+            if existing.built_in:
+                by_key = {(r.article, r.title): r for r in existing.rules}
+                for fields in spec.rules:
+                    rule = by_key.get((fields["article"], fields["title"]))
+                    if rule is None:
+                        session.add(PolicyRule(document=existing, **fields))
+                        changed = True
+                        continue
+                    for key, value in fields.items():
+                        if getattr(rule, key) != value:
+                            setattr(rule, key, value)
+                            changed = True
             continue
         document = PolicyDocument(
             code=spec.code,
