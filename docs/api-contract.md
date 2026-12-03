@@ -212,7 +212,7 @@ type Batch = {
   received_on: string | null; received_cents: number; note: string; created_at: string;
   item_count: number; total_cents: number; missing_item_count: number   // 含必需缺项的记录数
 }
-type BatchDetail = Batch & { expenses: ExpenseSummary[]; exports: ExportRecord[] }
+type BatchDetail = Batch & { policy_warnings: { expense_id: number; findings: PolicyFinding[] }[]; expenses: ExpenseSummary[]; exports: ExportRecord[] }
 type ExportRecord = { id: number; layout: ExportLayout; file_name: string; url: string; sha256: string; item_count: number; total_cents: number; created_at: string }
 ```
 

@@ -20,7 +20,7 @@ BATCH_KEYS = {
 def test_create_list_get_patch_batch(client):
     project = project_id(client, "科研A")
     created = make_batch(client, "第1批", project_id=project, note="备注")
-    assert set(created) == BATCH_KEYS | {"expenses", "exports"}
+    assert set(created) == BATCH_KEYS | {"expenses", "exports", "policy_warnings"}
     assert created["status"] == "draft"
     assert created["status_label"] == "待外发"
     assert created["project_name"] == "科研A"
