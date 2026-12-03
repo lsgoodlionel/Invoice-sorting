@@ -152,12 +152,10 @@ curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/d
 
 ### 按版本安装与回滚
 
-本分支正在准备 **v0.9.0**。下方固定版本安装示例继续使用已发布的 v0.8.0，待新版本发布并校验附件后再切换。
-
-脚本默认走 `release` 通道：从 GitHub Releases 下载**固定版本**的发布包并逐个校验 SHA-256，任何时候装到的都是同一份通过了完整 CI 的产物，而不是「当时的 main」。当前正式版 **v0.8.0**：简化项目与制度匹配、单位规则导入及办理导航，并新增图片票据识别；升级前请备份账套。[v0.8.0 发布说明](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.8.0) · [上一版 v0.7.0](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.7.0)
+当前正式版 **v0.9.0** 支持按企业匹配凭证规则、按账套维护项目名称库、成员申请及管理员审批。升级前请备份账套。安装脚本从 GitHub Releases 下载指定版本并校验 SHA-256。[发布说明](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.9.0) · [上一版 v0.8.0](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.8.0)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/deploy/install.sh | sudo VERSION=v0.8.0 bash
+curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/deploy/install.sh | sudo VERSION=v0.9.0 bash
 ```
 
 把 `VERSION` 换成旧版本号重跑一次就是回滚。查看当前版本：
@@ -260,7 +258,7 @@ v0.6.2 首次打开历史账套时会自动补齐已有凭证中能从原文确�
 
 普通成员可在分类或凭证规则中提交调整理由，管理员对照申请配置审批。企业专用凭证规则可限定企业全称；规则变更后重算开放清单。参见[图文说明书](docs/系统操作说明书.md)第 20.5–20.7、22.2、22.6–22.8 节，或[打开 PDF](frontend/public/system-manual.pdf)。
 
-**经费项目与制度**（开发分支） 新建项目只填课题或资助来源名称、立项地区。明确专项优先，单凭地区命中的制度只供参考。管理员可补充关联制度，上传含文字的 PDF，按页核对分类和凭证建议后选择生效范围。清单和草稿批次显示需复核的警示。内置制度并非完整法规库，规则也不能代替财务审批。来源、有效期、审核范围见 [科研经费管理制度库](docs/科研经费管理制度库.md)。
+**经费项目与制度** 新建项目只填课题或资助来源名称、立项地区。明确专项优先，单凭地区命中的制度只供参考。管理员可补充关联制度，上传含文字的 PDF，按页核对分类和凭证建议后选择生效范围。清单和草稿批次显示需复核的警示。内置制度并非完整法规库，规则也不能代替财务审批。来源、有效期、审核范围见 [科研经费管理制度库](docs/科研经费管理制度库.md)。
 
 **办理导航** 按“收集凭证 → 核对清单 → 打包外发”处理待办。单张数电普票和专票图片可用本地 OCR 提取字段，需人工确认。快捷打包按项目汇总凭证齐全且无警示的清单，提交时重新核对每笔金额和清单范围。
 
