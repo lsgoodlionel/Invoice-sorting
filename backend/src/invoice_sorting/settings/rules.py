@@ -1,4 +1,4 @@
-"""凭证清单规则 API。规则变更在支出记录下次刷新（修改、上传等）时生效。"""
+"""凭证清单规则 API。规则与开放记录的清单在同一事务内更新。"""
 
 from typing import Any
 
@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from invoice_sorting.auth.deps import ADMIN_ONLY
 from invoice_sorting.common.errors import NotFoundError, ok
 from invoice_sorting.db.models import Category, ChecklistRule
-from invoice_sorting.settings.deps import SessionDep
+from invoice_sorting.expenses.recompute import refresh_open_expenses
+from invoice_sorting.settings.deps import ConfigDep, SessionDep
 from invoice_sorting.settings.schemas import (
     ChecklistRuleCreate,
     ChecklistRuleUpdate,
@@ -39,7 +40,9 @@ def list_rules(session: SessionDep) -> dict[str, Any]:
 
 
 @router.post("/checklist-rules", dependencies=ADMIN_ONLY)
-def create_rule(body: ChecklistRuleCreate, session: SessionDep) -> dict[str, Any]:
+def create_rule(
+    body: ChecklistRuleCreate, session: SessionDep, config: ConfigDep
+) -> dict[str, Any]:
     _ensure_category(session, body.category_id)
     rule = ChecklistRule(
         category_id=body.category_id,
@@ -49,12 +52,16 @@ def create_rule(body: ChecklistRuleCreate, session: SessionDep) -> dict[str, Any
         hint=body.hint,
     )
     session.add(rule)
+    session.flush()
+    refresh_open_expenses(session, config, note="凭证规则变更")
     session.commit()
     return ok(serialize_rule(rule))
 
 
 @router.patch("/checklist-rules/{rule_id}", dependencies=ADMIN_ONLY)
-def update_rule(rule_id: int, body: ChecklistRuleUpdate, session: SessionDep) -> dict[str, Any]:
+def update_rule(
+    rule_id: int, body: ChecklistRuleUpdate, session: SessionDep, config: ConfigDep
+) -> dict[str, Any]:
     rule = _rule_or_404(session, rule_id)
     values = present_values(body, nullable=("category_id",))
     if "category_id" in values:
@@ -68,12 +75,16 @@ def update_rule(rule_id: int, body: ChecklistRuleUpdate, session: SessionDep) ->
         rule.condition = values["condition"].to_json()
     if "hint" in values:
         rule.hint = values["hint"]
+    session.flush()
+    refresh_open_expenses(session, config, note="凭证规则变更")
     session.commit()
     return ok(serialize_rule(rule))
 
 
 @router.delete("/checklist-rules/{rule_id}", dependencies=ADMIN_ONLY)
-def delete_rule(rule_id: int, session: SessionDep) -> dict[str, Any]:
+def delete_rule(rule_id: int, session: SessionDep, config: ConfigDep) -> dict[str, Any]:
     session.delete(_rule_or_404(session, rule_id))
+    session.flush()
+    refresh_open_expenses(session, config, note="凭证规则变更")
     session.commit()
     return ok(None)

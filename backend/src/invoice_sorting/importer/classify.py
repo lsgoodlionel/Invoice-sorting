@@ -8,6 +8,8 @@
 ⑥ 其他
 """
 
+import re
+import unicodedata
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -33,16 +35,26 @@ def _active_categories(session: Session) -> list[Category]:
     return list(session.scalars(query))
 
 
+# OCR 常把同一行的汉字拆开。保留换行，避免跨字段拼成关键词。
+_CJK_GAP = re.compile(r"(?<=[\u3400-\u9fff])[^\S\r\n]+(?=[\u3400-\u9fff])")
+
+
+def _search_text(text: str) -> str:
+    return _CJK_GAP.sub("", unicodedata.normalize("NFKC", text).strip().casefold())
+
+
 def _longest_keyword_match(categories: list[Category], text: str) -> tuple[Category, str] | None:
     """返回包含最长关键词的分类与命中的关键词；长度相同时按分类排序靠前者。"""
-    haystack = (text or "").strip().lower()
+    haystack = _search_text(text or "")
     if not haystack:
         return None
     best: tuple[Category, str] | None = None
+    best_length = 0
     for category in categories:
         for keyword in category.keywords or []:
-            needle = keyword.strip().lower()
-            if needle and needle in haystack and (best is None or len(needle) > len(best[1])):
+            needle = _search_text(keyword)
+            if needle and needle in haystack and len(needle) > best_length:
+                best_length = len(needle)
                 best = (category, keyword.strip())
     return best
 

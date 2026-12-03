@@ -90,9 +90,15 @@ MAX_KEYWORDS = 20
 Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 
 
+EnterpriseName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+
+
 class RuleCondition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    enterprise_names: list[EnterpriseName] | None = Field(default=None, min_length=1, max_length=20)
     amount_gte: StrictCents | None = None
     amount_lt: StrictCents | None = None
     is_online: StrictBool | None = None

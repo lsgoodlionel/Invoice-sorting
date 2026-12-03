@@ -29,6 +29,7 @@ from invoice_sorting.migration.merge import MODE_MERGE
 from invoice_sorting.migration.package import ImportRejectedError, inspect_package
 from invoice_sorting.migration.replace_preview import MODE_REPLACE, replace_report
 from invoice_sorting.migration.restore import import_tenant
+from invoice_sorting.tenancy.enterprise import bind_tenant_name
 from invoice_sorting.tenancy.runtime import TenantRuntime
 
 EXIT_FAILED = 1  # 导出失败 / 导入执行失败（已回滚）
@@ -52,9 +53,10 @@ class _Workspace:
 def _workspace(settings: Settings) -> Iterator[_Workspace]:
     engine = create_control_engine(settings)
     init_control_db(engine)
-    runtime = TenantRuntime(settings)
+    factory = make_control_session_factory(engine)
+    runtime = TenantRuntime(settings, on_open=lambda context: bind_tenant_name(factory, context))
     try:
-        yield _Workspace(settings, make_control_session_factory(engine), runtime)
+        yield _Workspace(settings, factory, runtime)
     finally:
         runtime.close()
         engine.dispose()

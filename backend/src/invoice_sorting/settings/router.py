@@ -11,18 +11,20 @@ from invoice_sorting.auth.deps import ADMIN_ONLY
 from invoice_sorting.common.errors import ok
 from invoice_sorting.config import Settings
 from invoice_sorting.expenses.recompute import refresh_auto_travel_scopes, refresh_open_expenses
-from invoice_sorting.settings import catalog, rules
+from invoice_sorting.settings import adjustments, catalog, rules
 from invoice_sorting.settings.deps import ConfigDep, SessionDep
 from invoice_sorting.settings.schemas import AppSettingsUpdate, present_values
 from invoice_sorting.settings.service import (
     REGION_KEYS,
     get_app_settings,
+    has_enterprise_rules,
     update_app_settings,
 )
 
 router = APIRouter(prefix="/api", tags=["设置"])
 router.include_router(catalog.router)
 router.include_router(rules.router)
+router.include_router(adjustments.router)
 
 
 def _with_paths(values: dict[str, Any], config: Settings) -> dict[str, Any]:
@@ -40,7 +42,9 @@ def write_settings(
 ) -> dict[str, Any]:
     before = get_app_settings(session)
     values = update_app_settings(session, **present_values(body))
-    if any(before[key] != values[key] for key in REGION_KEYS):
+    if any(before[key] != values[key] for key in REGION_KEYS - {"buyer_name"}) or (
+        before["buyer_name"] != values["buyer_name"] and has_enterprise_rules(session)
+    ):
         refresh_open_expenses(session, config)
     if before["local_region"] != values["local_region"]:
         refresh_auto_travel_scopes(session, values["local_region"])

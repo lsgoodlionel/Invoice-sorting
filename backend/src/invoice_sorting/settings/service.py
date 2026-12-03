@@ -12,7 +12,7 @@ from invoice_sorting.checklist.regions import (
     RegionPolicy,
 )
 from invoice_sorting.common.errors import AppError
-from invoice_sorting.db.models import AppSetting
+from invoice_sorting.db.models import AppSetting, ChecklistRule
 
 DEFAULT_OVERDUE_DAYS = 30
 MAX_OVERDUE_DAYS = 3650
@@ -21,7 +21,7 @@ PLATFORM_MAX = 50
 MAX_PLATFORMS = 50
 TEXT_KEYS = ("buyer_name", "buyer_tax_id")
 INT_KEYS = ("overdue_days",)
-REGION_KEYS = frozenset({"local_region", "detail_platforms"})
+REGION_KEYS = frozenset({"local_region", "detail_platforms", "buyer_name"})
 
 
 def _parse_platforms(raw: str | None) -> list[str]:
@@ -100,9 +100,18 @@ def update_app_settings(session: Session, **values: Any) -> dict[str, Any]:
     return get_app_settings(session)
 
 
+def has_enterprise_rules(session: Session) -> bool:
+    return any(
+        "enterprise_names" in (cond or {})
+        for cond in session.scalars(select(ChecklistRule.condition))
+    )
+
+
 def region_policy(session: Session) -> RegionPolicy:
     values = get_app_settings(session)
-    return RegionPolicy(values["local_region"], tuple(values["detail_platforms"]))
+    return RegionPolicy(
+        values["local_region"], tuple(values["detail_platforms"]), values["buyer_name"]
+    )
 
 
 def buyer_identity(session: Session) -> tuple[str, str]:

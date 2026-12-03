@@ -1,3 +1,4 @@
+import { AdjustmentHistory, useApplyAdjustment } from './Adjustments';
 import { Badge, Button, ColorInput, Group, Modal, Stack, Switch, Table, TagsInput, Text, Textarea, TextInput } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useEffect, useState } from 'react';
@@ -8,8 +9,11 @@ import { CategoryDot } from '../CategoryDot';
 const DEFAULT_COLOR = '#1F5F4A';
 const emptyInput = (): CategoryInput => ({ name: '', color: DEFAULT_COLOR, keywords: [], route_hint: '', requires_lab_platform: false });
 
-function CategoryModal({ editing, onClose }: { editing: Category | 'new' | null; onClose: () => void }) {
+function CategoryModal({ editing, onClose, apply = false }: { apply?: boolean; editing: Category | 'new' | null; onClose: () => void }) {
   const [input, setInput] = useState<CategoryInput>(emptyInput);
+  const applyChange = useApplyAdjustment('category');
+  const [reason, setReason] = useState('');
+  useEffect(() => setReason(''), [editing]);
   const save = useSaveCategory();
   useEffect(() => {
     if (editing === 'new') setInput(emptyInput());
@@ -17,7 +21,7 @@ function CategoryModal({ editing, onClose }: { editing: Category | 'new' | null;
   }, [editing]);
   const patch = (p: Partial<CategoryInput>) => setInput((current) => ({ ...current, ...p }));
   const submit = () =>
-    save.mutate({ id: editing === 'new' || !editing ? null : editing.id, input: { ...input, name: input.name.trim() } }, { onSuccess: onClose });
+    (apply ? applyChange : save).mutate({ reason, id: editing === 'new' || !editing ? null : editing.id, input: { ...input, name: input.name.trim() } }, { onSuccess: onClose });
   return (
     <Modal opened={editing !== null} onClose={onClose} title={editing === 'new' ? '新增分类' : '编辑分类'}>
       <Stack gap="sm">
@@ -30,9 +34,11 @@ function CategoryModal({ editing, onClose }: { editing: Category | 'new' | null;
           checked={input.requires_lab_platform ?? false}
           onChange={(event) => patch({ requires_lab_platform: event.currentTarget.checked })}
         />
+        {apply && <Textarea label="申请理由" required maxLength={500} value={reason} onChange={e => setReason(e.currentTarget.value)} />}
+        {(apply ? applyChange.error : save.error) && <Text c="red">{(apply ? applyChange.error : save.error)?.message}</Text>}
         <Group justify="flex-end">
           <Button variant="subtle" onClick={onClose}>取消</Button>
-          <Button variant="filled" disabled={!input.name.trim()} loading={save.isPending} onClick={submit}>保存</Button>
+          <Button variant="filled" disabled={!input.name.trim() || (apply && !reason.trim())} loading={save.isPending || applyChange.isPending} onClick={submit}>{apply ? '提交申请' : '保存'}</Button>
         </Group>
       </Stack>
     </Modal>
@@ -53,7 +59,7 @@ export function CategoryManager({ readOnly = false }: { readOnly?: boolean }) {
     });
   return (
     <Stack gap="xs">
-      {!readOnly && <Group justify="flex-end"><Button size="xs" variant="outline" onClick={() => setEditing('new')}>新增分类</Button></Group>}
+      <Group justify="flex-end"><AdjustmentHistory kind="category" admin={!readOnly} /><Button size="xs" variant="outline" onClick={() => setEditing('new')}>{readOnly ? '申请新增分类' : '新增分类'}</Button></Group>
       <div className="table-scroll">
         <Table className="ledger-table" miw={640}>
           <Table.Thead><Table.Tr><Table.Th>名称</Table.Th><Table.Th>平台申请</Table.Th><Table.Th>关键词</Table.Th><Table.Th>办理路径</Table.Th><Table.Th /></Table.Tr></Table.Thead>
@@ -65,19 +71,17 @@ export function CategoryManager({ readOnly = false }: { readOnly?: boolean }) {
                 <Table.Td><Text size="xs" c="dimmed" truncate maw={260}>{category.keywords.join('、')}</Text></Table.Td>
                 <Table.Td><Text size="xs" c="dimmed" truncate maw={200}>{category.route_hint}</Text></Table.Td>
                 <Table.Td>
-                  {!readOnly && (
-                    <Group gap={4} justify="flex-end" wrap="nowrap">
-                      <Button size="compact-xs" variant="subtle" onClick={() => setEditing(category)}>编辑</Button>
-                      {!category.archived && <Button size="compact-xs" variant="subtle" color="red" onClick={() => confirmArchive(category)}>归档</Button>}
-                    </Group>
-                  )}
+                  <Group gap={4} justify="flex-end" wrap="nowrap">
+                      <Button size="compact-xs" variant="subtle" disabled={readOnly && category.archived} onClick={() => setEditing(category)}>{readOnly ? '申请调整' : '编辑'}</Button>
+                      {!readOnly && !category.archived && <Button size="compact-xs" variant="subtle" color="red" onClick={() => confirmArchive(category)}>归档</Button>}
+                  </Group>
                 </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       </div>
-      <CategoryModal editing={editing} onClose={() => setEditing(null)} />
+      <CategoryModal apply={readOnly} editing={editing} onClose={() => setEditing(null)} />
     </Stack>
   );
 }

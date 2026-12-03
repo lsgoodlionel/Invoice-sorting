@@ -418,6 +418,8 @@ type Stats = {
 | GET/POST | `/api/checklist-rules` | POST `{ category_id|null, attachment_kind, level, condition, hint }` | `ChecklistRule[]` / `ChecklistRule` |
 | PATCH/DELETE | `/api/checklist-rules/{id}` | | `ChecklistRule` / `null` |
 
+项目名称库按账套独立。普通用户可用 `GET /api/project-name-rules` 查询。管理员用 `POST /api/project-name-rules` 新增类别，或用 `PUT /api/project-name-rules/{id}` 完整更新。必填字段为类别名称 `name` 和非空制度标题关键词列表 `title_terms`，可维护项目别名 `aliases`、候选名称 `suggestions`、限定立项地区 `region` 和启停状态 `enabled`。启用类别的名称、别名和候选名称均参与项目名称匹配；在符合地区的类别中唯一命中后，再检查制度标题和适用地区。管理员可停用类别，设置在服务重启后保留。变更后已有项目和清单按当前条件重新读取，无须重新保存项目。
+
 项目表单必填名称与立项地区，旧客户端可省略地区。旧库升级将地区补为空并保留已有字段。写入和返回的 `policy_document_ids` 仅表示人工关联，改名或补地区不会清除。只读 `policy_matches` 以制度 ID 为键，值与清单制度的 `match_kind` 一致。明确计划 (program)、单位及类型 (institution)、人工确认 (manual) 和历史关联 (legacy) 参与审查。仅地区建议 (region) 不触发审查，可在项目编辑中确认。
 
 制度库与办理导航：
@@ -434,7 +436,9 @@ type Stats = {
 > 原「数据库快照」接口（`POST /api/backup`、`GET /api/backup/snapshots*`）已移除（404/405）：备份与导出合并为同一个完整包，见下方「账本搬迁」。
 > 升级脚本在升级前自己用 `sqlite3` 备份数据库，不经过网页接口，不受影响。
 
-`ChecklistRule = { id, category_id: number|null, attachment_kind, level, condition: { amount_gte?: number, amount_lt?: number, is_online?: boolean, is_nonlocal?: boolean, detail_platform?: boolean, content_keywords?: string[], exclude_keywords?: string[] }, hint }`
+`ChecklistRule = { id, category_id: number|null, attachment_kind, level, condition: { amount_gte?: number, amount_lt?: number, is_online?: boolean, is_nonlocal?: boolean, detail_platform?: boolean, enterprise_names?: string[], content_keywords?: string[], exclude_keywords?: string[] }, hint }`
+
+`enterprise_names` 可省略。配置时接受 1 至 20 个企业全称，每个 1 至 200 字符。任一关联发票的购买方、当前账套名称或该账套的购方抬头与列表中任一全称一致时满足此条件。忽略首尾空白。
 
 条件全部满足才触发：`is_nonlocal` 为外地发票；`detail_platform` 为销售方属于已带明细平台；`invoice_exempt` 为免发票记录；`content_keywords` 为发票内容（税收分类、商品名称、销售方）或记录商家、摘要包含任一关键词（每个 1–20 字，最多 20 个），`exclude_keywords` 为包含任一关键词则不触发。默认规则（版本 5）：差旅交通的“订单明细”仅在含“住宿/酒店/宾馆/旅馆/民宿/客栈”时必需（酒店订单），“行程单”对这些住宿发票不触发。版本 6：同条件下“往来交通凭证”（`transport`）必需，提示“往返酒店所在地与本地的火车/飞机/汽车/轮船票或行程单”；该项在记录有 `transport` 类型附件，或有 details.vehicle 非空的发票（交通票发票）时视为已有。旧库启动时追加一次（幂等）。默认新增通用规则：`{ is_nonlocal: true, detail_platform: false }` → 订单明细（必需），提示“外地发票需附网购订单截图（京东、当当、圆迈等已带明细平台可免）；非网购外地购品需随差旅报销并说明”。
 
@@ -966,3 +970,12 @@ type DiagnosticsStatus = {
   `upload: true` 也只生成本机诊断包，`message` 说明原因。
 - 日志仓库令牌只从环境变量读，**不落库、不写日志、不进诊断包，也不会出现在任何响应里**。
 - 包内所有文本都已脱敏；打包后自检发现疑似残留（邮箱、手机号、证件号、卡号、密钥形态）即拒绝上传。
+
+### 分类与凭证规则调整申请
+
+普通成员在设置中的「分类」或「凭证规则」可申请新增或修改，填写理由后等待管理员审批。成员在「我的调整申请」查看自己的记录，管理员在「审批调整申请」核对原配置与申请配置，批准或填写理由驳回。
+
+- `POST /api/adjustments/category`、`POST /api/adjustments/rule` 接收 `target_id`（新增时为空）、`reason` 和 `proposed`（完整分类配置或凭证规则配置）。申请及审批身份均从当前账套会话取得。
+- `GET /api/adjustments?kind=category|rule` 返回本人申请，管理员可见本账套全部申请，按提交时间倒序排列。
+- `POST /api/adjustments/{id}/decision` 接收 `decision`（`approve` 或 `reject`）及 `note`。登录管理员不能审批自己的申请。关闭认证的本地模式沿用原有管理权限。
+- 只有批准才写入配置并同步重算开放支出清单。已处理的申请不能再次审批，原配置有变化时批准返回 409，申请仍可驳回。删除规则及归档分类沿用管理员直接操作。

@@ -1,6 +1,7 @@
 from sqlalchemy import func, select
 
 from invoice_sorting.db.models import Category, ChecklistRule
+from invoice_sorting.db.seed import DEFAULT_CATEGORIES, seed_defaults
 from invoice_sorting.main import app_version
 
 
@@ -22,10 +23,10 @@ def test_about_reports_installed_version(client):
 
 
 def test_default_categories_and_rules_are_seeded_once(app, session):
-    assert session.scalar(select(func.count()).select_from(Category)) == 11
+    assert session.scalar(select(func.count()).select_from(Category)) == len(DEFAULT_CATEGORIES)
     rules = session.scalar(select(func.count()).select_from(ChecklistRule))
     assert rules > 0
-    from invoice_sorting.db.seed import seed_defaults
 
     seed_defaults(session)
-    assert session.scalar(select(func.count()).select_from(Category)) == 11
+    assert session.scalar(select(func.count()).select_from(Category)) == len(DEFAULT_CATEGORIES)
+    assert session.scalar(select(func.count()).select_from(ChecklistRule)) == rules

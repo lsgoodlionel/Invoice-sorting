@@ -1,3 +1,4 @@
+import { useApplyAdjustment } from './Adjustments';
 import { Button, Checkbox, Group, Modal, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, Text, Textarea } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useCategories, useSaveRule } from '../../api/hooks/settings';
@@ -29,8 +30,11 @@ function draftFrom(rule: ChecklistRule | null): RuleDraft {
   };
 }
 
-export function RuleModal({ editing, onClose }: { editing: ChecklistRule | 'new' | null; onClose: () => void }) {
+export function RuleModal({ editing, onClose, apply = false }: { apply?: boolean; editing: ChecklistRule | 'new' | null; onClose: () => void }) {
   const { data: categories = [] } = useCategories();
+  const applyChange = useApplyAdjustment('rule');
+  const [reason, setReason] = useState('');
+  useEffect(() => setReason(''), [editing]);
   const save = useSaveRule();
   const [draft, setDraft] = useState<RuleDraft>(() => draftFrom(null));
   useEffect(() => {
@@ -39,9 +43,9 @@ export function RuleModal({ editing, onClose }: { editing: ChecklistRule | 'new'
   const patch = (p: Partial<RuleDraft>) => setDraft((current) => ({ ...current, ...p }));
 
   const submit = () =>
-    save.mutate(
+    (apply ? applyChange : save).mutate(
       {
-        id: editing === 'new' || !editing ? null : editing.id,
+        reason, id: editing === 'new' || !editing ? null : editing.id,
         input: {
           category_id: draft.categoryId === GENERAL ? null : Number(draft.categoryId),
           attachment_kind: draft.kind,
@@ -100,10 +104,14 @@ export function RuleModal({ editing, onClose }: { editing: ChecklistRule | 'new'
           />
         </SimpleGrid>
         <Text size="xs" c="dimmed">发票内容：发票的税收分类、商品名称、销售方，以及记录的商家与摘要。外地：开票地区不等于设置中的本地地区；已带明细平台见“通用设置”；免发票记录：境外消费等无法取得发票的记录。</Text>
+        <TagsInput label="适用企业（任一）" description="输入完整名称并回车，最多 20 个。支出发票购买方、当前账套名称或账套购方抬头任一相符即匹配。留空表示不限。"
+          value={draft.enterpriseNames} maxTags={20} maxLength={200} onChange={(enterpriseNames) => patch({ enterpriseNames })} />
         <Textarea label="提示文字" autosize minRows={2} value={draft.hint} onChange={(e) => patch({ hint: e.currentTarget.value })} />
+        {apply && <Textarea label="申请理由" required maxLength={500} value={reason} onChange={e => setReason(e.currentTarget.value)} />}
+        {(apply ? applyChange.error : save.error) && <Text c="red">{(apply ? applyChange.error : save.error)?.message}</Text>}
         <Group justify="flex-end">
           <Button variant="subtle" onClick={onClose}>取消</Button>
-          <Button variant="filled" loading={save.isPending} onClick={submit}>保存</Button>
+          <Button variant="filled" disabled={apply && !reason.trim()} loading={save.isPending || applyChange.isPending} onClick={submit}>{apply ? '提交申请' : '保存'}</Button>
         </Group>
       </Stack>
     </Modal>

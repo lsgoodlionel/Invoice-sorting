@@ -13,14 +13,16 @@ OPEN_STATUSES = (ExpenseStatus.SPENT, ExpenseStatus.INVOICED, ExpenseStatus.COMP
 RECOMPUTE_NOTE = "地区设置变更"
 
 
-def refresh_open_expenses(session: Session, settings: Settings) -> int:
+def refresh_open_expenses(
+    session: Session, settings: Settings, *, note: str = RECOMPUTE_NOTE
+) -> int:
     """对未删除、状态为已支出/已开票/材料齐全的记录重算清单；返回重算条数。"""
     query = select(Expense).where(
         Expense.deleted.is_(False), Expense.status.in_([str(s) for s in OPEN_STATUSES])
     )
     expenses = list(session.scalars(query.order_by(Expense.id)))
     for expense in expenses:
-        refresh_expense(session, settings, expense, note=RECOMPUTE_NOTE)
+        refresh_expense(session, settings, expense, note=note)
     return len(expenses)
 
 
