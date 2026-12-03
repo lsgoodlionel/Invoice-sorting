@@ -1,3 +1,4 @@
+import { WorkflowHint } from '../components/WorkflowHint';
 import { Button, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { IconPlus } from '@tabler/icons-react';
@@ -78,6 +79,7 @@ export function ExpensesPage() {
           </Button>
         </Group>
       </Group>
+      <WorkflowHint page="expenses" onOpen={setOpenId} />
       <ExpenseFilterBar ref={searchRef} filters={filters} onChange={setFilters} />
       <StatusGroupBar
         counts={data?.status_counts ?? {}}

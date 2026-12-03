@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { groupSections, resolveSection, visibleSections } from './settingsSections';
+import { resolveSection, visibleSections } from './settingsSections';
 
 describe('settingsSections', () => {
   test('成员看不到管理员分区，推荐好友只在可推荐时出现', () => {
@@ -22,9 +22,9 @@ describe('settingsSections', () => {
     expect(resolveSection('ledger', sections).key).toBe('backup');
   });
 
-  test('按组归并且保持顺序', () => {
-    const groups = groupSections(visibleSections({ isAdmin: true, canRefer: true }));
-    expect(groups.map((g) => g.name)).toEqual(['账本', '成员与账号', '数据与维护', '帮助']);
-    expect(groups[1].sections.map((s) => s.key)).toEqual(['users', 'referral', 'security']);
+  test('旧分类整理链接定位分类，导航只有一个分类页签', () => {
+    const sections = visibleSections({ isAdmin: true, canRefer: true });
+    expect(resolveSection('reclassify', sections).key).toBe('categories');
+    expect(sections.map((section) => section.key)).not.toContain('reclassify');
   });
 });

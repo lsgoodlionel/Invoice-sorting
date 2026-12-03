@@ -32,7 +32,29 @@ test('reads the hierarchy, publication date, source and actual equipment conditi
   const user = userEvent.setup();
   renderWithProviders(<PolicyLibrary readOnly />);
   await user.click(await screen.findByRole('button', {name: '国家级 · 1 份制度'}));
-  await user.click(await screen.findByRole('button', {name: /预算办法.*2021-08-13/}));
+  expect(screen.getByRole('cell', { name: '2021-08-13' })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '预算办法', expanded: false }));
   expect(await screen.findByText(/启用 · 人工复核警示 · 分类为设备，且已记录单价达到 500,000 元（含）/)).toBeInTheDocument();
   expect(await screen.findByRole('link', {name: '原文附件来源'})).toHaveAttribute('href', doc.pdf_source_url);
+});
+
+test('keeps groups in order and preserves expanded details when reversing dates', async () => {
+  const newer = { ...doc, id: 2, title: '新办法', published_on: '2026-01-01' };
+  mockFetch({ 'GET /api/policies': [doc, newer] });
+  const user = userEvent.setup();
+  renderWithProviders(<PolicyLibrary readOnly />);
+  const group = await screen.findByRole('button', { name: '国家级 · 2 份制度' });
+  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+    '+国家级 · 2 份制度', '+部委级 · 0 份制度', '+地方级 · 0 份制度', '+企业与单位 · 0 份制度',
+  ]);
+  await user.click(group);
+  const titles = () => screen.getAllByRole('button', { name: /办法$/ }).map(node => node.textContent);
+  expect(titles()).toEqual(['+新办法', '+预算办法']);
+  await user.click(screen.getByRole('button', { name: '预算办法' }));
+  await user.selectOptions(screen.getByLabelText('组内发布日期排序'), 'asc');
+  expect(titles()).toEqual(['−预算办法', '+新办法']);
+  await user.click(group);
+  expect(screen.getByText('适用范围说明')).not.toBeVisible();
+  await user.click(group);
+  expect(screen.getByText('适用范围说明')).toBeVisible();
 });

@@ -17,7 +17,7 @@ export function App() {
     <Suspense fallback={<Loader size="sm" m="xl" />}>
       <Routes>
         <Route element={<AppShellLayout />}>
-          <Route index element={<Navigate to="/guide" replace />} />
+          <Route index element={<Navigate to="/collect" replace />} />
           <Route path="guide" element={<GuidePage />} />
           <Route path="collect" element={<CollectPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
@@ -25,7 +25,7 @@ export function App() {
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="platform" element={<PlatformPage />} />
-          <Route path="*" element={<Navigate to="/guide" replace />} />
+          <Route path="*" element={<Navigate to="/collect" replace />} />
         </Route>
       </Routes>
     </Suspense>

@@ -61,15 +61,15 @@ export function CategoryManager({ readOnly = false }: { readOnly?: boolean }) {
     <Stack gap="xs">
       <Group justify="flex-end"><AdjustmentHistory kind="category" admin={!readOnly} /><Button size="xs" variant="outline" onClick={() => setEditing('new')}>{readOnly ? '申请新增分类' : '新增分类'}</Button></Group>
       <div className="table-scroll">
-        <Table className="ledger-table" miw={640}>
+        <Table className="ledger-table" miw={640} verticalSpacing={5}>
           <Table.Thead><Table.Tr><Table.Th>名称</Table.Th><Table.Th>平台申请</Table.Th><Table.Th>关键词</Table.Th><Table.Th>办理路径</Table.Th><Table.Th /></Table.Tr></Table.Thead>
           <Table.Tbody>
             {data.map((category) => (
               <Table.Tr key={category.id} style={{ opacity: category.archived ? 0.5 : 1 }}>
                 <Table.Td><CategoryDot color={category.color} name={category.name + (category.archived ? '（已归档）' : '')} /></Table.Td>
                 <Table.Td><Badge size="xs" color={category.requires_lab_platform ? 'orange' : 'gray'} variant="light">{category.requires_lab_platform ? '需要' : '无需'}</Badge></Table.Td>
-                <Table.Td><Text size="xs" c="dimmed" truncate maw={260}>{category.keywords.join('、')}</Text></Table.Td>
-                <Table.Td><Text size="xs" c="dimmed" truncate maw={200}>{category.route_hint}</Text></Table.Td>
+                <Table.Td><Text size="xs" c="dimmed" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{category.keywords.join('、')}</Text></Table.Td>
+                <Table.Td><Text size="xs" c="dimmed" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{category.route_hint}</Text></Table.Td>
                 <Table.Td>
                   <Group gap={4} justify="flex-end" wrap="nowrap">
                       <Button size="compact-xs" variant="subtle" disabled={readOnly && category.archived} onClick={() => setEditing(category)}>{readOnly ? '申请调整' : '编辑'}</Button>
