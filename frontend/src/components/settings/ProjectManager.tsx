@@ -1,5 +1,5 @@
 import { ProjectFields, type ProjectDraft as ProjectInput } from '../ProjectFields';
-import { Badge, Button, Group, Modal, MultiSelect, Stack, Table, Text } from '@mantine/core';
+import { Badge, Button, Group, Modal, MultiSelect, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useDeactivateProject, usePolicies, useProjects, useSaveProject } from '../../api/hooks/settings';
 import type { Project } from '../../api/types';
@@ -11,19 +11,45 @@ function ProjectModal({ editing, onClose }: { editing: Project | 'new' | null; o
   const save = useSaveProject();
   const { data: policies = [] } = usePolicies();
   const [confirmed, setConfirmed] = useState<string[] | null>(null);
-  const previous = editing && editing !== 'new' ? editing.policy_document_ids ?? [] : [];
+  const project = editing === 'new' ? null : editing;
+  const legacy = !!project && !project.region;
+  const previous = project?.policy_document_ids ?? [];
+  const [changes, setChanges] = useState<Partial<Pick<Project, 'owner' | 'starts_on' | 'ends_on'>>>({});
+  const fields = { ...project, ...changes };
+  const invalidDates = !!(fields.starts_on && fields.ends_on && fields.starts_on > fields.ends_on);
   useEffect(() => {
     setConfirmed(null);
+    setChanges({});
     if (editing === 'new') setInput(emptyInput());
     else if (editing) setInput({ name: editing.name, region: editing.region ?? '' });
   }, [editing]);
   const patch = (p: Partial<ProjectInput>) => setInput((current) => ({ ...current, ...p }));
   const submit = () =>
-    save.mutate({ id: editing === 'new' || !editing ? null : editing.id, input: { ...(confirmed ? { policy_document_ids: confirmed.map(Number) } : {}), region: input.region.trim(), name: input.name.trim() } }, { onSuccess: onClose });
+    save.mutate({
+      id: project?.id ?? null,
+      input: {
+        name: input.name.trim(),
+        ...(input.region.trim() ? { region: input.region.trim() } : {}),
+        ...(confirmed ? { policy_document_ids: confirmed.map(Number) } : {}),
+        ...changes,
+      },
+    }, { onSuccess: onClose });
   return (
     <Modal opened={editing !== null} onClose={onClose} title={editing === 'new' ? '新增经费项目' : '编辑经费项目'}>
       <Stack gap="sm">
-        <ProjectFields draft={input} patch={patch} />
+        <ProjectFields draft={input} patch={patch} legacy={legacy} />
+        {project && <details>
+          <summary>高级选项（负责人、项目起止日期，均可选）</summary>
+          <Stack gap="xs" mt="xs">
+            <TextInput label="负责人" maxLength={50} value={fields.owner ?? ''}
+              onChange={(e) => setChanges({ ...changes, owner: e.currentTarget.value })} />
+            <TextInput label="项目开始日期" type="date" value={fields.starts_on ?? ''}
+              onChange={(e) => setChanges({ ...changes, starts_on: e.currentTarget.value || null })} />
+            <TextInput label="项目结束日期" type="date" value={fields.ends_on ?? ''}
+              onChange={(e) => setChanges({ ...changes, ends_on: e.currentTarget.value || null })} />
+          </Stack>
+        </details>}
+        {invalidDates && <Text role="alert" size="sm" c="red">项目开始日期不能晚于结束日期</Text>}
         <details>
           <summary>手动确认或补充制度（可选）</summary>
           <MultiSelect label="人工确认的制度" searchable maxValues={30}
@@ -33,7 +59,7 @@ function ProjectModal({ editing, onClose }: { editing: Project | 'new' | null; o
         </details>
         <Group justify="flex-end">
           <Button variant="subtle" onClick={onClose}>取消</Button>
-          <Button variant="filled" disabled={!input.name.trim() || !input.region.trim()} loading={save.isPending} onClick={submit}>保存</Button>
+          <Button variant="filled" disabled={!input.name.trim() || (!legacy && !input.region.trim()) || invalidDates} loading={save.isPending} onClick={submit}>保存</Button>
         </Group>
       </Stack>
     </Modal>
