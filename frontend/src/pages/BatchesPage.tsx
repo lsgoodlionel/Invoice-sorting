@@ -1,3 +1,4 @@
+import { WorkflowHint } from '../components/WorkflowHint';
 import { Box, Button, Group, Loader, Stack, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -68,6 +69,7 @@ export function BatchesPage() {
         <Title order={1} className="page-title">批次</Title>
         <Button variant="outline" leftSection={<IconPlus size={14} />} onClick={() => setNewOpen(true)}>新建批次</Button>
       </Group>
+      <WorkflowHint page="batches" />
       <Group align="flex-start" gap="lg" wrap="nowrap">
         <Stack w={LIST_WIDTH} gap="xs" style={{ flex: 'none' }}>
           <BatchFilterBar filters={filters} onChange={setFilters} />

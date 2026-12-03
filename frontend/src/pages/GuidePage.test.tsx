@@ -21,7 +21,11 @@ describe('办理导航', () => {
     expect(await screen.findByText('2 份待归属')).toBeInTheDocument();
     expect(screen.getByText('科研A · 2 条 · ¥123.00')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '1 条待补凭证' })).toHaveAttribute('href', '/expenses?unbatched=true&status=spent');
-    await user.click(screen.getByText(/展开核对/));
+    const warning = screen.getByRole('button', { name: '1 条制度警示' });
+    expect(warning).toHaveTextContent('+');
+    await user.click(warning);
+    expect(warning).toHaveTextContent('−');
+    expect(warning).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('link', { name: /样本/ })).toHaveAttribute('href', '/expenses?open=8');
     await user.click(screen.getByRole('button', { name: '生成批次与资料包' }));
     expect(await screen.findByRole('link', { name: '下载资料包' })).toHaveAttribute('href', '/api/exports/9/file');

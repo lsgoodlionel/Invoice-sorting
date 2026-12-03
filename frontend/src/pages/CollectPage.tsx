@@ -1,3 +1,4 @@
+import { CollectHint } from '../components/WorkflowHint';
 import { Button, Group, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
@@ -67,6 +68,7 @@ export function CollectPage() {
         <Title order={1} className="page-title">收集</Title>
         <Button variant="outline" leftSection={<IconPlus size={14} />} onClick={openQuickAdd}>快速记一笔</Button>
       </Group>
+      <CollectHint />
       <Stack gap="sm">
         <ImportDropzone onFiles={upload.addFiles} inboxDir={settings?.inbox_dir} />
         {hasItems && (
