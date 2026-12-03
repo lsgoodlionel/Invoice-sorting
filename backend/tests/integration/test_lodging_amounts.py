@@ -315,4 +315,4 @@ def test_rules_v6_upgrade_is_idempotent(session):
     assert len(rules) == 1
     assert rules[0].level == "required"
     assert rules[0].condition == {"content_keywords": list(LODGING_KEYWORDS)}
-    assert session.get(AppSetting, "rules_version").value == str(RULES_VERSION) == "6"
+    assert session.get(AppSetting, "rules_version").value == str(RULES_VERSION)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from invoice_sorting.db.default_keywords import (
     DEFAULT_KEYWORDS,
+    KEYWORDS_ADDED_V4,
     KEYWORDS_REMOVED_IN,
     KEYWORDS_VERSION,
 )
@@ -15,6 +16,7 @@ from invoice_sorting.db.models import (
     ItemMemory,
     MerchantMemory,
 )
+from invoice_sorting.db.research_categories import RESEARCH_CATEGORIES
 
 YUAN = 100
 KEYWORDS_VERSION_KEY = "keywords_version"
@@ -23,7 +25,7 @@ MEMORY_VERSION_KEY = "classification_memory_version"
 PLATFORM_CATEGORY_VERSION_KEY = "platform_category_version"
 # 版本 2：分类记忆只记录用户手动修改；旧版自动写入的记忆可能固化了错误分类，升级时清空一次
 MEMORY_VERSION = 2
-RULES_VERSION = 6
+RULES_VERSION = 7
 PLATFORM_CATEGORY_VERSION = 1
 LODGING_RULES_VERSION = 5
 BASE_RULES_VERSION = 1  # 未记录 rules_version 的旧库视为版本 1
@@ -89,11 +91,15 @@ DEFAULT_CATEGORIES: list[dict] = [
         "会议附预算决算表、申请流程、签到表、通知或议程。",
     },
     BOOK_CATEGORY,
+    *[
+        {"name": name, "color": spec[0], "route_hint": spec[1]}
+        for name, spec in RESEARCH_CATEGORIES.items()
+    ],
     {"name": "其他", "color": "gray", "route_hint": ""},
 ]
 
 # 分类版本 → 该版本新增的默认分类名；已有数据库升级时补上（按名称判断，已存在则跳过）
-CATEGORIES_ADDED_IN: dict[int, tuple[str, ...]] = {3: ("图书",)}
+CATEGORIES_ADDED_IN: dict[int, tuple[str, ...]] = {3: ("图书",), 5: tuple(RESEARCH_CATEGORIES)}
 
 RuleSpec = tuple[str | None, str, str, dict, str]
 
@@ -159,7 +165,16 @@ EXEMPT_RULES: tuple[RuleSpec, ...] = (
 )
 
 # (分类名 或 None=通用, 附件类型, 级别, 条件, 提示)
+RESEARCH_RULES: tuple[RuleSpec, ...] = tuple(
+    (name, kind, "suggested", {}, hint)
+    for name, spec in RESEARCH_CATEGORIES.items()
+    for kind, hint in spec[3]
+)
+OTHER_RULE: RuleSpec = ("其他", "statement", "suggested", {}, "建议说明支出用途及与项目的关系")
+
 DEFAULT_RULES: list[RuleSpec] = [
+    *RESEARCH_RULES,
+    OTHER_RULE,
     INVOICE_RULE,
     *EXEMPT_RULES,
     (
@@ -207,6 +222,7 @@ RULES_ADDED_IN: dict[int, tuple[RuleSpec, ...]] = {
     4: EXEMPT_RULES,
     5: (LODGING_ORDER_RULE,),
     6: (LODGING_TRANSPORT_RULE,),
+    7: (OTHER_RULE,),
 }
 EXEMPT_CONDITION_VERSION = 4  # 该版本起通用“发票”规则只对非免发票记录触发
 
@@ -242,14 +258,17 @@ def _rule_from(spec: RuleSpec, category_id: int | None) -> ChecklistRule:
 def sync_default_keywords(session: Session) -> None:
     """默认词表版本升级时，把新增关键词追加到同名分类；同一版本只合并一次。"""
     stored = session.get(AppSetting, KEYWORDS_VERSION_KEY)
-    if stored is not None and stored.value == str(KEYWORDS_VERSION):
-        return
     version = int(stored.value) if stored is not None and stored.value.isdigit() else 1
+    if version >= KEYWORDS_VERSION:
+        return
     _add_missing_categories(session, version)
     for category in session.scalars(select(Category)):
+        if version >= 4 or category.name in RESEARCH_CATEGORIES:
+            continue  # v5 仅新增分类，不把用户删除的旧词加回，也不改同名自建分类
         removed = _removed_keywords(category.name, version)
         existing = [kw for kw in category.keywords or [] if kw not in removed]
-        additions = [kw for kw in DEFAULT_KEYWORDS.get(category.name, ()) if kw not in existing]
+        pending = DEFAULT_KEYWORDS if version < 2 else KEYWORDS_ADDED_V4
+        additions = [kw for kw in pending.get(category.name, ()) if kw not in existing]
         if additions or len(existing) != len(category.keywords or []):
             category.keywords = existing + additions
     session.merge(AppSetting(key=KEYWORDS_VERSION_KEY, value=str(KEYWORDS_VERSION)))
@@ -269,7 +288,13 @@ def _add_missing_categories(session: Session, version: int) -> None:
         if data["name"] in names and data["name"] not in existing:
             max_sort += 1
             keywords = list(DEFAULT_KEYWORDS.get(data["name"], ()))
-            session.add(Category(sort=max_sort, keywords=keywords, **data))
+            category = Category(sort=max_sort, keywords=keywords, **data)
+            session.add(category)
+            if category.name in RESEARCH_CATEGORIES:
+                session.flush()
+                for spec in RESEARCH_RULES:
+                    if spec[0] == category.name:
+                        session.add(_rule_from(spec, category.id))
     session.flush()
 
 
