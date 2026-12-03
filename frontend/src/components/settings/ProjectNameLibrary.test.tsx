@@ -15,10 +15,17 @@ test('members can search conditions without write controls', async () => {
   const user = userEvent.setup();
   renderWithProviders(<ProjectNameLibrary readOnly />);
   await user.type(screen.getByLabelText('查询名称或条件'), '海洋资助');
-  await user.click(await screen.findByText('海星计划 · 启用'));
+  await user.click(await screen.findByRole('button', { name: '海星计划', expanded: false }));
   expect(screen.getByText(/制度标题关键词.*海洋资助/)).toBeVisible();
   expect(screen.queryByText(/晨光/)).not.toBeInTheDocument();
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /编辑|新增/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('cell', { name: '上海' })).toBeVisible();
+  expect(screen.getByRole('cell', { name: '启用' })).toBeVisible();
+  const toggle = screen.getByRole('button', { name: '海星计划', expanded: true });
+  expect(toggle).toHaveTextContent('−');
+  await user.click(toggle);
+  expect(toggle).toHaveTextContent('+');
+  expect(screen.queryByText(/制度标题关键词.*海洋资助/)).not.toBeInTheDocument();
 });
 
 function Fields() {
@@ -35,7 +42,7 @@ test('editing configured suggestions refreshes project form options', async () =
   });
   const user = userEvent.setup();
   renderWithProviders(<><ProjectNameLibrary readOnly={false} /><Fields /></>);
-  await user.click(await screen.findByText('海星计划 · 启用'));
+  await user.click(await screen.findByRole('button', { name: '海星计划', expanded: false }));
   await user.click(screen.getByRole('button', { name: '编辑海星计划' }));
   const names = screen.getByLabelText('建议项目名称');
   await user.clear(names);

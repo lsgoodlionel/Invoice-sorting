@@ -1,5 +1,6 @@
-import { Alert, Button, Checkbox, Group, Modal, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
-import { useState } from 'react';
+import { Alert, Button, Checkbox, Group, Modal, Stack, Text, Textarea, TextInput, Title, Table } from '@mantine/core';
+import { LibraryToggle } from './LibraryToggle';
+import { Fragment, useState } from 'react';
 import { useProjectNames, useSaveProjectName, type NameRule } from '../../api/hooks/projectNames';
 
 const blank = { name: '', aliases: '', suggestions: '', title_terms: '', region: '', enabled: true };
@@ -11,6 +12,7 @@ const lists = [
 export function ProjectNameLibrary({ readOnly }: { readOnly: boolean }) {
   const { data: rows = [], error, isLoading } = useProjectNames();
   const save = useSaveProjectName();
+  const [expanded, setExpanded] = useState<number[]>([]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [draft, setDraft] = useState(blank);
@@ -24,18 +26,42 @@ export function ProjectNameLibrary({ readOnly }: { readOnly: boolean }) {
   return <Stack>
     <Title order={3}>项目名称库与自动关联条件</Title>
     <Text size="sm">项目名称包含类别名称、任一别名或建议名称，且制度标题包含任一关键词时，按立项地区匹配。命中多个类别时请人工确认。单位制度还须命中发布单位。</Text>
-    <Group><TextInput label="查询名称或条件" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+    <Group align="end"><TextInput label="查询名称或条件" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
       {!readOnly && <Button onClick={() => open()}>新增名称类别</Button>}</Group>
     {error && <Alert color="red">项目名称库加载失败，请重试。</Alert>}
     {isLoading && <Text>正在加载名称库…</Text>}
     {!error && !isLoading && !filtered.length && <Text>无匹配类别</Text>}
-    {filtered.map((r) => <details key={r.id}><summary>{r.name} · {r.enabled ? '启用' : '停用'}</summary>
-      <Stack gap="xs" mt="xs">
-        <Text size="sm">限定立项地区　{r.region || '不限'}</Text>
-        {lists.map(([key, label]) => <Text size="sm" key={key}>{label}　{r[key].join('、') || '无'}</Text>)}
-        {!readOnly && <Button size="xs" variant="light" onClick={() => open(r)}>编辑{r.name}</Button>}
-      </Stack>
-    </details>)}
+    {filtered.length > 0 && (
+      <Table aria-label="项目名称库" verticalSpacing={3} horizontalSpacing="xs"
+        style={{ tableLayout: 'fixed', overflowWrap: 'anywhere' }}>
+        <Table.Thead><Table.Tr>
+          <Table.Th>名称类别</Table.Th>
+          <Table.Th w="28%">限定立项地区</Table.Th>
+          <Table.Th w={64}>状态</Table.Th>
+        </Table.Tr></Table.Thead>
+        <Table.Tbody>
+          {filtered.map((r) => {
+            const visible = expanded.includes(r.id);
+            return <Fragment key={r.id}>
+              <Table.Tr>
+                <Table.Td>
+                  <LibraryToggle label={r.name} expanded={visible} onToggle={() =>
+                    setExpanded(visible ? expanded.filter(id => id !== r.id) : [...expanded, r.id])} />
+                </Table.Td>
+                <Table.Td>{r.region || '不限'}</Table.Td>
+                <Table.Td>{r.enabled ? '启用' : '停用'}</Table.Td>
+              </Table.Tr>
+              {visible && <Table.Tr><Table.Td colSpan={3}>
+                <Stack gap={3} pl={22} py={4} align="flex-start">
+                  {lists.map(([key, label]) => <Text size="sm" key={key}>{label}　{r[key].join('、') || '无'}</Text>)}
+                  {!readOnly && <Button size="xs" variant="light" onClick={() => open(r)}>编辑{r.name}</Button>}
+                </Stack>
+              </Table.Td></Table.Tr>}
+            </Fragment>;
+          })}
+        </Table.Tbody>
+      </Table>
+    )}
     <Modal opened={editing !== null} onClose={() => setEditing(null)} title="维护项目名称类别">
       <Stack>
         <TextInput label="类别名称" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.currentTarget.value })} />

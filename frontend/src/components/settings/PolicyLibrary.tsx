@@ -1,6 +1,7 @@
-import { Accordion, Alert, Badge, Button, FileInput, Group, Modal, NativeSelect, NumberInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Table, Alert, Button, FileInput, Group, Modal, NativeSelect, NumberInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { LibraryForm, LibraryToggle } from './LibraryToggle';
+import { Fragment, useState } from 'react';
 import { api, request } from '../../api/client';
 import { usePolicies } from '../../api/hooks/settings';
 import type { PolicyDocument } from '../../api/types';
@@ -44,7 +45,7 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
           onClick={() => { if (window.confirm(`撤销关联项目规则“${rule.title}”？`)) remove.mutate(rule.id); }}>撤销项目规则</Button>}
     </Alert>)}
     {remove.error && <Alert color="red">{remove.error.message}</Alert>}
-    {!readOnly && !document.built_in && <Accordion><Accordion.Item value="new"><Accordion.Control>录入核对过的条款</Accordion.Control><Accordion.Panel>
+    {!readOnly && !document.built_in && <LibraryForm label="录入核对过的条款">
       <Stack gap="xs">
         <TextInput label="条款" value={article} onChange={(e) => setArticle(e.currentTarget.value)} placeholder="如：第十五条" />
         <TextInput label="规则名称" value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
@@ -54,14 +55,14 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
         {kind === 'equipment_review' && <NumberInput label="设备金额门槛（元）" min={0} value={amount} onChange={setAmount} />}
         <Button disabled={!title.trim() || (kind === 'keyword_review' && !keywords.trim()) || (kind === 'equipment_review' && amount === '')} loading={add.isPending} onClick={() => add.mutate()}>保存规则</Button>
       </Stack>
-    </Accordion.Panel></Accordion.Item></Accordion>}
+    </LibraryForm>}
   </Stack>;
 }
 
 export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   const { data: documents = [] } = usePolicies();
   const client = useQueryClient();
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<number[]>([]);
   const [ascending, setAscending] = useState(false);
   const grouped = groupPolicies(documents, ascending);
   const [openGroups, setOpenGroups] = useState<string[]>([]);
@@ -86,35 +87,70 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
       if (expiresOn) form.append('expires_on', expiresOn);
       return request<PolicyDocument>('/policies', { method: 'POST', form });
     },
-    onSuccess: async (saved) => { setOpened(String(saved.id)); setOpenGroups(prev => [...new Set([...prev, groupPolicies([saved], false).find(group => group.documents.length)!.label])]); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]); },
+    onSuccess: async (saved) => { setOpened(prev => [...prev, saved.id]); setOpenGroups(prev => [...new Set([...prev, groupPolicies([saved], false).find(group => group.documents.length)!.label])]); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]); },
   });
   return <Stack gap="md">
     <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目匹配制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>
     <NativeSelect label="组内发布日期排序" value={ascending ? 'asc' : 'desc'} onChange={(e) => setAscending(e.currentTarget.value === 'asc')} data={[{ value: 'desc', label: '从新到旧' }, { value: 'asc', label: '从旧到新' }]} />
-    <Accordion variant="separated" multiple value={openGroups} onChange={setOpenGroups}>
-      {grouped.map((group) => <Accordion.Item key={group.label} value={group.label}>
-        <Accordion.Control>{group.label} · {group.documents.length} 份制度</Accordion.Control>
-        <Accordion.Panel><Accordion variant="contained" value={opened} onChange={setOpened}>
-      {group.documents.map((document) => <Accordion.Item key={document.id} value={String(document.id)}>
-        <Accordion.Control><Group gap="xs"><Badge variant="light">{LEVELS[document.level] ?? '待核对层级'}</Badge><Text fw={600}>{document.title}</Text><Text size="xs" c="dimmed">{document.document_no} · 发布 {document.published_on ?? '日期待核对'} · {document.rules.length} 条</Text></Group></Accordion.Control>
-        <Accordion.Panel><Stack gap="sm">
-          <Text size="sm">{document.summary}</Text>
-          <Text size="xs" c="dimmed">{document.built_in ? '内置制度' : '上传制度'} · {document.active ? '启用' : '停用'} · {document.issuer || '发文机关待核对'} · {document.region || '适用地区待核对'} · 生效 {document.effective_on ?? '待核对'} · 有效至 {document.expires_on ?? '原记录未注明'}</Text>
-          <Group gap="xs">
-            <Button size="xs" variant="outline" onClick={() => setPreview(document)}>在线预览 PDF</Button>
-            <Button size="xs" component="a" href={`${document.pdf_url}?download=1`}>下载完整 PDF</Button>
-            {document.source_url && <Button size="xs" variant="subtle" component="a" href={document.source_url} target="_blank" rel="noreferrer">主管部门原文</Button>}
-            {document.pdf_source_url && document.pdf_source_url !== document.source_url && <Button size="xs" variant="subtle" component="a" href={document.pdf_source_url} target="_blank" rel="noreferrer">原文附件来源</Button>}
-          </Group>
-          <Text size="xs" c="dimmed">文件 SHA-256：{document.sha256}</Text>
-          {!readOnly && !document.built_in && <PolicyProposals id={document.id} />}
-          <PolicyRules document={document} readOnly={readOnly} />
-        </Stack></Accordion.Panel>
-      </Accordion.Item>)}
-        </Accordion></Accordion.Panel>
-      </Accordion.Item>)}
-    </Accordion>
-    {!readOnly && <Accordion><Accordion.Item value="upload"><Accordion.Control>上传本单位或其他地区管理制度</Accordion.Control><Accordion.Panel>
+    <Table aria-label="经费制度库" verticalSpacing={3} horizontalSpacing="xs"
+      style={{ tableLayout: 'fixed', overflowWrap: 'anywhere' }}>
+      <Table.Thead><Table.Tr>
+        <Table.Th>制度名称与文号</Table.Th>
+        <Table.Th w={110}>发布日期</Table.Th>
+        <Table.Th w={58}>条款</Table.Th>
+      </Table.Tr></Table.Thead>
+      {grouped.map((group) => {
+        const expanded = openGroups.includes(group.label);
+        return (
+          <Table.Tbody key={group.label}>
+            <Table.Tr bg="var(--mantine-color-default-hover)">
+              <Table.Th colSpan={3} scope="rowgroup">
+                <LibraryToggle label={group.label + ' · ' + group.documents.length + ' 份制度'}
+                  expanded={expanded} onToggle={() => setOpenGroups(expanded
+                    ? openGroups.filter(label => label !== group.label) : [...openGroups, group.label])} />
+              </Table.Th>
+            </Table.Tr>
+            {group.documents.map((document) => {
+              const visible = opened.includes(document.id);
+              return (
+                <Fragment key={document.id}>
+                  {expanded && <Table.Tr>
+                    <Table.Td pl="lg">
+                      <LibraryToggle label={document.title} expanded={visible}
+                        onToggle={() => setOpened(visible
+                          ? opened.filter(id => id !== document.id) : [...opened, document.id])} />
+                      <Text size="xs" c="dimmed" pl={22}>
+                        {LEVELS[document.level] ?? '待核对层级'} · {document.document_no || '文号待核对'}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{document.published_on ?? '待核对'}</Table.Td>
+                    <Table.Td>{document.rules.length}</Table.Td>
+                  </Table.Tr>}
+                  {visible && <Table.Tr style={{ display: expanded ? undefined : 'none' }}>
+                    <Table.Td colSpan={3}>
+                      <Stack gap="xs" py="xs">
+                        <Text size="sm">{document.summary}</Text>
+                        <Text size="xs" c="dimmed">{document.built_in ? '内置制度' : '上传制度'} · {document.active ? '启用' : '停用'} · {document.issuer || '发文机关待核对'} · {document.region || '适用地区待核对'} · 生效 {document.effective_on ?? '待核对'} · 有效至 {document.expires_on ?? '原记录未注明'}</Text>
+                        <Group gap="xs">
+                          <Button size="xs" variant="outline" onClick={() => setPreview(document)}>在线预览 PDF</Button>
+                          <Button size="xs" component="a" href={`${document.pdf_url}?download=1`}>下载完整 PDF</Button>
+                          {document.source_url && <Button size="xs" variant="subtle" component="a" href={document.source_url} target="_blank" rel="noreferrer">主管部门原文</Button>}
+                          {document.pdf_source_url && document.pdf_source_url !== document.source_url && <Button size="xs" variant="subtle" component="a" href={document.pdf_source_url} target="_blank" rel="noreferrer">原文附件来源</Button>}
+                        </Group>
+                        <Text size="xs" c="dimmed">文件 SHA-256：{document.sha256}</Text>
+                        {!readOnly && !document.built_in && <PolicyProposals id={document.id} />}
+                        <PolicyRules document={document} readOnly={readOnly} />
+                      </Stack>
+                    </Table.Td>
+                  </Table.Tr>}
+                </Fragment>
+              );
+            })}
+          </Table.Tbody>
+        );
+      })}
+    </Table>
+    {!readOnly && <LibraryForm label="上传本单位或其他地区管理制度">
       <Stack gap="xs">
         <Text size="sm">保存后，在展开的制度中点击“识别分类凭证规则”，核对并确认后生效。</Text>
         <FileInput label="制度原文 PDF" accept="application/pdf" value={file} onChange={setFile} />
@@ -125,7 +161,7 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
         <Group grow><TextInput type="date" label="发布日期" value={publishedOn} onChange={(e) => setPublishedOn(e.currentTarget.value)} /><TextInput type="date" label="生效日期" value={effectiveOn} onChange={(e) => setEffectiveOn(e.currentTarget.value)} /><TextInput type="date" label="失效日期（可空）" value={expiresOn} onChange={(e) => setExpiresOn(e.currentTarget.value)} /></Group>
         <Button disabled={!file || !title.trim()} loading={upload.isPending} onClick={() => upload.mutate()}>保存 PDF 到制度库</Button>
       </Stack>
-    </Accordion.Panel></Accordion.Item></Accordion>}
+    </LibraryForm>}
     <Modal opened={preview !== null} onClose={() => setPreview(null)} title={preview?.title} size="90vw">
       {preview && <iframe title={`${preview.title} PDF 预览`} src={preview.pdf_url} style={{ width: '100%', height: '75vh', border: 0 }} />}
     </Modal>
