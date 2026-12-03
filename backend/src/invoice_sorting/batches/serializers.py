@@ -11,6 +11,7 @@ from invoice_sorting.checklist.service import required_missing_count
 from invoice_sorting.common.constants import BATCH_STATUS_LABELS, BatchStatus
 from invoice_sorting.db.models import Batch, Expense, ExportRecord
 from invoice_sorting.expenses.serializers import serialize_expense_summary
+from invoice_sorting.policies.review import review_expense
 from invoice_sorting.settings.service import region_policy
 from invoice_sorting.users.refs import user_ref
 
@@ -72,8 +73,17 @@ def serialize_batch_detail(batch: Batch) -> dict[str, Any]:
     session = object_session(batch)
     policy = region_policy(session) if session is not None else DEFAULT_POLICY
     expenses = active_expenses(batch)
+    warnings = []
+    if session is not None and batch.status == BatchStatus.DRAFT:
+        for expense in expenses:
+            findings = [
+                item for item in review_expense(session, expense) if item["severity"] == "warning"
+            ]
+            if findings:
+                warnings.append({"expense_id": expense.id, "findings": findings})
     return {
         **serialize_batch(batch),
+        "policy_warnings": warnings,
         "expenses": [serialize_expense_summary(expense, policy) for expense in expenses],
         "exports": [serialize_export_record(record) for record in exports],
     }

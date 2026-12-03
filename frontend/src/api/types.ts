@@ -419,6 +419,7 @@ export interface ExportRecord {
 }
 
 export interface BatchDetail extends Batch {
+  policy_warnings?: { expense_id: number; findings: PolicyFinding[] }[];
   expenses: ExpenseSummary[];
   exports: ExportRecord[];
 }
