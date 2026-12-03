@@ -14,6 +14,7 @@ from invoice_sorting.importer.items import EvidenceItem
 from invoice_sorting.importer.lodging import merge_stays
 from invoice_sorting.importer.lodging_scoring import REASON_REVIEW
 from invoice_sorting.importer.matching import MatchCandidate, find_candidates
+from invoice_sorting.parsers.image_invoice import IMAGE_PARSER, IMAGE_REVIEW
 
 ACTION_CREATE = "create"
 ACTION_ATTACH = "attach"
@@ -42,7 +43,7 @@ def suggest_action(
     summary: GroupSummary, match: MatchCandidate | None, warnings: Sequence[str], has_invoice: bool
 ) -> str:
     """可能重复 → 跳过；强匹配 → 挂上；有金额和日期（或含发票待补填）→ 新建；否则留待归属。"""
-    if has_duplicate_warning(warnings):
+    if IMAGE_REVIEW in warnings or has_duplicate_warning(warnings):
         return ACTION_SKIP
     if match is not None:
         return ACTION_ATTACH
@@ -68,6 +69,10 @@ def build_group(
         REASON_REVIEW in candidate.reasons for candidate in candidates
     ):
         warnings.append(REASON_REVIEW)
+    for item in items:
+        invoice = attachments[item.attachment_id].invoice_data
+        if invoice is not None and invoice.parser == IMAGE_PARSER:
+            warnings.append(IMAGE_REVIEW)
     warnings.extend(duplicate_warnings(session, items))
     stay = merge_stays(items)
     if (

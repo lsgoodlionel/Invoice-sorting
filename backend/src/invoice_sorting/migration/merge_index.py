@@ -89,7 +89,7 @@ class LocalIndex:
     users_by_name: Mapping[str, int]
     categories_by_name: Mapping[str, int]
     category_keywords: Mapping[int, frozenset[str]]
-    projects_by_name: Mapping[str, int]
+    projects_by_name: Mapping[tuple[str, str], int]
     rules: Mapping[RuleKey, tuple[str, str]]  # → (level, hint)
     category_looks: Mapping[int, CategoryLook]
     rule_positions: Mapping[RulePosition, tuple[tuple[int, RuleContent], ...]]  # → ((id, 内容), …)
@@ -119,7 +119,12 @@ def load_local_index(db: Session) -> LocalIndex:
         },
         categories_by_name=_first_by_name((row[0], row[1]) for row in categories),
         category_keywords={row[0]: frozenset(_keywords(row[2])) for row in categories},
-        projects_by_name=_first_by_name(db.execute(select(Project.id, Project.name))),
+        projects_by_name={
+            (compact(name), region): pid
+            for pid, name, region in db.execute(
+                select(Project.id, Project.name, Project.region).order_by(Project.id.desc())
+            )
+        },
         rules=_rules(db),
         category_looks={
             cid: CategoryLook(color or "", tuple(_keywords(words)), hint or "")

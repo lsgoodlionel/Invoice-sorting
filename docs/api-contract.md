@@ -212,7 +212,7 @@ type Batch = {
   received_on: string | null; received_cents: number; note: string; created_at: string;
   item_count: number; total_cents: number; missing_item_count: number   // 含必需缺项的记录数
 }
-type BatchDetail = Batch & { expenses: ExpenseSummary[]; exports: ExportRecord[] }
+type BatchDetail = Batch & { policy_warnings: { expense_id: number; findings: PolicyFinding[] }[]; expenses: ExpenseSummary[]; exports: ExportRecord[] }
 type ExportRecord = { id: number; layout: ExportLayout; file_name: string; url: string; sha256: string; item_count: number; total_cents: number; created_at: string }
 ```
 
@@ -413,10 +413,12 @@ type Stats = {
 | PUT | `/api/settings` | `{ buyer_name?, buyer_tax_id?, overdue_days?, local_region?, detail_platforms? }` | 同上 |
 | GET/POST | `/api/categories` | POST `{ name, color?, keywords?, route_hint? }` | `Category[]` / `Category` |
 | PATCH/DELETE | `/api/categories/{id}` | DELETE 为归档 | `Category` / `null` |
-| GET/POST | `/api/projects` | POST `{ code?, name, owner?, policy_document_ids?, starts_on?, ends_on? }` | `Project[]` / `Project` |
-| PATCH/DELETE | `/api/projects/{id}` | PATCH `{ code?, name?, owner?, active?, policy_document_ids?, starts_on?, ends_on? }`；DELETE 为停用 | `Project` / `null` |
+| GET/POST | `/api/projects` | POST `{ name, region?, code?, owner?, policy_document_ids?, starts_on?, ends_on? }` | `Project[]` / `Project` |
+| PATCH/DELETE | `/api/projects/{id}` | PATCH `{ name?, region?, code?, owner?, active?, policy_document_ids?, starts_on?, ends_on? }`；DELETE 为停用 | `Project` / `null` |
 | GET/POST | `/api/checklist-rules` | POST `{ category_id|null, attachment_kind, level, condition, hint }` | `ChecklistRule[]` / `ChecklistRule` |
 | PATCH/DELETE | `/api/checklist-rules/{id}` | | `ChecklistRule` / `null` |
+
+项目表单必填名称与立项地区，旧客户端可省略地区。旧库升级将地区补为空并保留已有字段。写入和返回的 `policy_document_ids` 仅表示人工关联，改名或补地区不会清除。只读 `policy_matches` 以制度 ID 为键，值与清单制度的 `match_kind` 一致。明确计划 (program)、单位及类型 (institution)、人工确认 (manual) 和历史关联 (legacy) 参与审查。仅地区建议 (region) 不触发审查，可在项目编辑中确认。
 
 制度库与办理导航：
 
@@ -426,8 +428,8 @@ type Stats = {
 | GET | `/api/policies/{id}/file` | `download=1` 时下载，否则在线预览 | PDF 原文 |
 | POST | `/api/policies` | 管理员 multipart PDF，`title` 必填；可带 `issuer,document_no,level,region,source_url,published_on,effective_on,expires_on` | 新制度 |
 | POST | `/api/policies/{id}/rules` | 管理员新增自定义制度条款；内置制度不可改 | 已更新制度 |
-| GET | `/api/workflow/overview` | — | 待归属、缺材料、制度警示、待外发批次、快捷打包项目分组及前 20 条待核对清单 |
-| POST | `/api/workflow/prepare-batch` | `{ project_id: number \| null, duplex?: boolean }` | `{ batch_id, export_id, count, download_url }`；仅含未分批、凭证齐全且无制度警示的记录 |
+| GET | `/api/workflow/overview` | — | 待归属、待补凭证（spent）、缺材料、制度警示、待外发批次、快捷打包项目分组（含 snapshot）及前 20 条待核对清单 |
+| POST | `/api/workflow/prepare-batch` | `{ project_id: number \| null, duplex?: boolean, snapshot?: string }` | `{ batch_id, export_id, count, download_url }`。传入 snapshot 时，清单 ID 或逐条金额变化返回 400。仅含未分批、凭证齐全且无制度警示的记录 |
 
 > 原「数据库快照」接口（`POST /api/backup`、`GET /api/backup/snapshots*`）已移除（404/405）：备份与导出合并为同一个完整包，见下方「账本搬迁」。
 > 升级脚本在升级前自己用 `sqlite3` 备份数据库，不经过网页接口，不受影响。
@@ -584,7 +586,7 @@ type ImportReport = {              // 由导入引擎给出；预览与结果同
 | 发票 | 发票号码 | 视为同一张发票，跳过 |
 | 记录 | 某张发票号码已在本地记录上；或 金额 + 支出日期 + 商家（去空白）相同且附件有交集；两边都无附件时再比摘要 | 跳过（报告写明对应的本地记录 #id） |
 | 记录（冲突） | 附件已属于本地某条记录，但金额/日期/商家对不上 | 整条不导入，记为冲突，人工核对 |
-| 分类 / 经费项目 | 名称（去空白） | 复用本地；包内多出的关键词记为冲突“未采纳” |
+| 分类 / 经费项目 | 名称（去空白），项目另比立项地区，新增项目不沿用源账套制度编号 | 复用本地；包内多出的关键词记为冲突“未采纳” |
 | 凭证规则 | 分类 + 附件类型 + 条件 | 相同跳过；要求或提示不同记为冲突、保留本地 |
 | 商家/商品记忆 | 键 | 同分类跳过；不同分类记为冲突、保留本地 |
 | 批次 | 创建时间相同且名称相同或为“名称（来自 …）” | 沿用本地（重复导入幂等）；否则新增，重名时改为“名称（来自 来源账套）” |

@@ -25,8 +25,9 @@ function Harness({ onChange, creatable }: { onChange: (id: number | null) => voi
 
 function setupRoutes() {
   let projects: Project[] = [];
-  const created = makeProject({ id: 9, code: 'KY-09', name: '科研B', owner: '张老师' });
+  const created = makeProject({ id: 9, name: '科研B', region: '上海市' });
   const mock = mockFetch({
+    'GET /api/policies': () => ({ data: [] }),
     'GET /api/projects': () => ({ data: projects }),
     'POST /api/projects': () => {
       projects = [...projects, created];
@@ -55,16 +56,16 @@ describe('ProjectSelect', () => {
     renderWithProviders(<Harness onChange={onChange} />);
     await user.click(screen.getByRole('combobox', { name: '经费项目' }));
     await user.click(await screen.findByRole('option', { name: /新建经费项目/ }));
-    await user.type(await screen.findByLabelText('经费号'), 'KY-09');
+    await screen.findByLabelText(/立项地区/, { selector: "input" });
     await user.type(screen.getByLabelText(/名称/), ' 科研B ');
-    await user.type(screen.getByLabelText('负责人'), '张老师');
+    await user.type(screen.getByLabelText(/立项地区/, { selector: "input" }), '上海市');
     await user.click(screen.getByRole('button', { name: '创建并选中' }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(9));
     const post = calls.find((call) => call.method === 'POST' && call.url === '/api/projects');
-    expect(post?.body).toEqual({ code: 'KY-09', name: '科研B', owner: '张老师' });
+    expect(post?.body).toEqual({ name: '科研B', region: '上海市' });
     expect(onChange).not.toHaveBeenCalledWith(expect.any(String));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: '经费项目' })).toHaveValue('KY-09 科研B'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: '经费项目' })).toHaveValue('科研B · 上海市'));
   });
 
   test('hides the create entry when not creatable', async () => {

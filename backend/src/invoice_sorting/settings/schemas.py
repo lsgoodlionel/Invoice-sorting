@@ -53,11 +53,20 @@ class CategoryUpdate(BaseModel):
     archived: bool | None = None
 
 
+ProjectRegion = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)
+]
+ProjectName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=PROJECT_NAME_MAX)
+]
+
+
 class ProjectCreate(BaseModel):
     model_config = STRICT_FORBID
 
     code: str = Field(default="", max_length=NAME_MAX)
-    name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX)
+    name: ProjectName
+    region: ProjectRegion = ""
     owner: str = Field(default="", max_length=NAME_MAX)
     policy_document_ids: list[int] = Field(default_factory=list, max_length=30)
     starts_on: date | None = None
@@ -68,7 +77,8 @@ class ProjectUpdate(BaseModel):
     model_config = STRICT_FORBID
 
     code: str | None = Field(default=None, max_length=NAME_MAX)
-    name: str | None = Field(default=None, min_length=1, max_length=PROJECT_NAME_MAX)
+    name: ProjectName | None = None
+    region: ProjectRegion | None = None
     owner: str | None = Field(default=None, max_length=NAME_MAX)
     active: bool | None = None
     policy_document_ids: list[int] | None = Field(default=None, max_length=30)

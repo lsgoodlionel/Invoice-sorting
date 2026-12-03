@@ -1,6 +1,7 @@
 import type { ExpenseQuery, StatsQuery } from '../types';
 
 export const queryKeys = {
+  workflowOverview: ['workflow-overview'] as const,
   expenses: ['expenses'] as const,
   expenseList: (query: ExpenseQuery) => ['expenses', 'list', query] as const,
   expenseSearch: (q: string) => ['expenses', 'search', q] as const,
@@ -66,6 +67,7 @@ export const PLATFORM_KEYS = [['platform']] as const;
 
 /** 任何支出/附件/批次写操作后需要刷新的查询前缀。 */
 export const WORKFLOW_KEYS = [
+  queryKeys.workflowOverview,
   queryKeys.expenses,
   queryKeys.unassigned,
   queryKeys.candidates,

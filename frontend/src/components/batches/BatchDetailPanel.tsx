@@ -81,6 +81,21 @@ export function BatchDetailPanel({ batch, onOpenExpense, onDeleted, onAddExpense
           {batch.missing_item_count} 条记录仍有必需凭证缺项，外发前请补齐或在详情中标记“不需要”。
         </Alert>
       )}
+      {isDraft && !!batch.policy_warnings?.length && (
+        <Alert color="orange" title={`${batch.policy_warnings.length} 条清单需核对经费规则`}>
+          <details>
+            <summary style={{ cursor: 'pointer' }}>查看原因，外发前请核对</summary>
+            {batch.policy_warnings.map(({ expense_id, findings }) => (
+              <Group key={expense_id} gap="xs" mt="xs">
+                <Button size="compact-sm" variant="light" onClick={() => onOpenExpense(expense_id)}>
+                  打开清单 #{expense_id}
+                </Button>
+                <Text size="sm">{findings.map((item) => item.title).join('、')}</Text>
+              </Group>
+            ))}
+          </details>
+        </Alert>
+      )}
       <BatchInfoForm batch={batch} />
       <Section label="打包">
         <ExportSection batch={batch} />

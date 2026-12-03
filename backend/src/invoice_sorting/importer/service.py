@@ -36,6 +36,7 @@ from invoice_sorting.config import Settings
 from invoice_sorting.db.models import Attachment, InvoiceData
 from invoice_sorting.evidence import RecognizedEvidence
 from invoice_sorting.evidence.composite import CompositeSplitError, split_apple_gmail_pdf
+from invoice_sorting.evidence.text import IMAGE_SUFFIXES
 from invoice_sorting.importer.composite import APPLE_SPLITTER, prepare_apple_children
 from invoice_sorting.importer.groups import ImportGroup, build_groups
 from invoice_sorting.importer.items import EvidenceItem, item_from_attachment
@@ -46,6 +47,7 @@ from invoice_sorting.importer.suggestions import (
     suggested_spent_on,
 )
 from invoice_sorting.parsers import ParsedInvoice, parse_invoice_file
+from invoice_sorting.parsers.image_invoice import parse_image_invoice
 from invoice_sorting.settings.service import buyer_identity, region_policy
 
 logger = logging.getLogger(__name__)
@@ -224,7 +226,12 @@ def _recognize(src: Path, name: str) -> _Recognition:
     parsed = parse_invoice_file(src)
     if parsed is not None:
         return _Recognition(parsed, None)
-    return _Recognition(None, evidence_records.recognize_file(src, name))
+    evidence = evidence_records.recognize_file(src, name)
+    if src.suffix.lower() in IMAGE_SUFFIXES:
+        parsed = parse_image_invoice(evidence.raw_text)
+        if parsed is not None:
+            return _Recognition(parsed, None)
+    return _Recognition(None, evidence)
 
 
 def _register(ctx: _Context, attachment: Attachment, recognition: _Recognition) -> FileOutcome:

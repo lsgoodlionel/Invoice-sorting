@@ -5,6 +5,9 @@ import { api, request } from '../../api/client';
 import { usePolicies } from '../../api/hooks/settings';
 import type { PolicyDocument } from '../../api/types';
 
+import { invalidateWorkflow } from '../../api/hooks/invalidate';
+import { PolicyProposals } from './PolicyProposals';
+
 const LEVELS: Record<string, string> = {
   national: '国家级', ministerial: '部委级', provincial: '省级', municipal: '地方级', institution: '单位制度',
 };
@@ -17,6 +20,10 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
   const [kind, setKind] = useState('reference');
   const [keywords, setKeywords] = useState('');
   const [amount, setAmount] = useState<number | string>('');
+  const remove = useMutation({
+    mutationFn: (ruleId: number) => api.del(`/policies/${document.id}/materials/${ruleId}`),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]),
+  });
   const add = useMutation({
     mutationFn: () => api.post(`/policies/${document.id}/rules`, {
       article, title, explanation, check_kind: kind,
@@ -26,7 +33,7 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
     }),
     onSuccess: async () => {
       setTitle(''); setExplanation(''); setArticle(''); setKeywords(''); setAmount('');
-      await client.invalidateQueries({ queryKey: ['policies'] });
+      await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]);
     },
   });
   return <Stack gap="xs">
@@ -34,7 +41,11 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
     {document.rules.map((rule) => <Alert key={rule.id} color={rule.severity === 'warning' ? 'orange' : 'gray'} title={`${rule.article} · ${rule.title}`}>
       <Text size="sm">{rule.explanation}</Text>
       <Text size="xs" c="dimmed">{rule.check_kind === 'reference' ? '阅读参考' : '符合条件时提示人工核对'}</Text>
+      {rule.check_kind === 'material_review' && !readOnly && !document.built_in &&
+        <Button size="xs" variant="subtle" loading={remove.isPending}
+          onClick={() => { if (window.confirm(`撤销关联项目规则“${rule.title}”？`)) remove.mutate(rule.id); }}>撤销项目规则</Button>}
     </Alert>)}
+    {remove.error && <Alert color="red">{remove.error.message}</Alert>}
     {!readOnly && !document.built_in && <Accordion><Accordion.Item value="new"><Accordion.Control>录入核对过的条款</Accordion.Control><Accordion.Panel>
       <Stack gap="xs">
         <TextInput label="条款" value={article} onChange={(e) => setArticle(e.currentTarget.value)} placeholder="如：第十五条" />
@@ -52,6 +63,7 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
 export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   const { data: documents = [] } = usePolicies();
   const client = useQueryClient();
+  const [opened, setOpened] = useState<string | null>(null);
   const [preview, setPreview] = useState<PolicyDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -73,11 +85,11 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
       if (expiresOn) form.append('expires_on', expiresOn);
       return request<PolicyDocument>('/policies', { method: 'POST', form });
     },
-    onSuccess: async () => { setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await client.invalidateQueries({ queryKey: ['policies'] }); },
+    onSuccess: async (saved) => { setOpened(String(saved.id)); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]); },
   });
   return <Stack gap="md">
-    <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目选定制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>
-    <Accordion variant="separated">
+    <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目匹配制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>
+    <Accordion variant="separated" value={opened} onChange={setOpened}>
       {documents.map((document) => <Accordion.Item key={document.id} value={String(document.id)}>
         <Accordion.Control><Group gap="xs"><Badge variant="light">{LEVELS[document.level] ?? document.level}</Badge><Text fw={600}>{document.title}</Text><Text size="xs" c="dimmed">{document.document_no}</Text></Group></Accordion.Control>
         <Accordion.Panel><Stack gap="sm">
@@ -89,12 +101,14 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
             {document.source_url && <Button size="xs" variant="subtle" component="a" href={document.source_url} target="_blank" rel="noreferrer">主管部门原文</Button>}
           </Group>
           <Text size="xs" c="dimmed">文件 SHA-256：{document.sha256}</Text>
+          {!readOnly && !document.built_in && <PolicyProposals id={document.id} />}
           <PolicyRules document={document} readOnly={readOnly} />
         </Stack></Accordion.Panel>
       </Accordion.Item>)}
     </Accordion>
     {!readOnly && <Accordion><Accordion.Item value="upload"><Accordion.Control>上传本单位或其他地区管理制度</Accordion.Control><Accordion.Panel>
       <Stack gap="xs">
+        <Text size="sm">保存后，在展开的制度中点击“识别分类凭证规则”，核对并确认后生效。</Text>
         <FileInput label="制度原文 PDF" accept="application/pdf" value={file} onChange={setFile} />
         <TextInput label="制度名称" value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
         <Group grow><TextInput label="发文机关" value={issuer} onChange={(e) => setIssuer(e.currentTarget.value)} /><TextInput label="文号" value={number} onChange={(e) => setNumber(e.currentTarget.value)} /></Group>

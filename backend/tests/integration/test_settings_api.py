@@ -76,6 +76,8 @@ def test_projects_crud(client):
         "name": "科研A",
         "owner": "",
         "active": True,
+        "region": "",
+        "policy_matches": {},
         "policy_document_ids": [],
         "starts_on": None,
         "ends_on": None,
@@ -168,3 +170,23 @@ def test_database_snapshot_endpoints_are_removed(client):
     assert client.post("/api/backup").status_code in (404, 405)
     assert client.get("/api/backup/snapshots").status_code == 404
     assert client.get("/api/backup/snapshots/invoice_20260101_000000.db").status_code == 404
+
+
+def test_project_region_matching(client):
+    policies = data(client.get("/api/policies"))
+    project = data(client.post("/api/projects", json={"name": " 科研 ", "region": "上海"}))
+    assert project["name"] == "科研"
+    assert (
+        next(str(p["id"]) for p in policies if p["code"] == "shanghai-2023")
+        in project["policy_matches"]
+    )
+    path = f"/api/projects/{project['id']}"
+    national = data(client.patch(path, json={"name": "国自然项目"}))
+    assert set(national["policy_matches"]) == {
+        str(p["id"]) for p in policies if p["code"].startswith("nsfc-")
+    }
+    assert (
+        data(client.patch(path, json={"name": "课题", "region": "暂无制度地区"}))["policy_matches"]
+        == {}
+    )
+    assert client.patch(path, json={"region": " "}).status_code == 422
