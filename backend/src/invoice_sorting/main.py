@@ -57,6 +57,7 @@ from invoice_sorting.migration.jobs import ExportJobStore
 from invoice_sorting.migration.router import router as migration_router
 from invoice_sorting.platform_admin import cli as platform_cli
 from invoice_sorting.platform_admin.router import router as platform_admin_router
+from invoice_sorting.policies.project_names_api import router as project_names_router
 from invoice_sorting.policies.router import router as policies_router
 from invoice_sorting.quota.guard import STATE_SERVICE_KEY as QUOTA_SERVICE_KEY
 from invoice_sorting.quota.guard import quota_write_check
@@ -148,6 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stats_router,
         settings_router,
         policies_router,
+        project_names_router,
         workflow_router,
         users_router,
         reclassify_router,

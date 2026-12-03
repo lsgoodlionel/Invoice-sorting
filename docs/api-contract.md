@@ -418,6 +418,8 @@ type Stats = {
 | GET/POST | `/api/checklist-rules` | POST `{ category_id|null, attachment_kind, level, condition, hint }` | `ChecklistRule[]` / `ChecklistRule` |
 | PATCH/DELETE | `/api/checklist-rules/{id}` | | `ChecklistRule` / `null` |
 
+项目名称库按账套独立。普通用户可用 `GET /api/project-name-rules` 查询。管理员用 `POST /api/project-name-rules` 新增类别，或用 `PUT /api/project-name-rules/{id}` 完整更新。必填字段为类别名称 `name` 和非空制度标题关键词列表 `title_terms`，可维护项目别名 `aliases`、候选名称 `suggestions`、限定立项地区 `region` 和启停状态 `enabled`。启用类别的名称、别名和候选名称均参与项目名称匹配；在符合地区的类别中唯一命中后，再检查制度标题和适用地区。管理员可停用类别，设置在服务重启后保留。变更后已有项目和清单按当前条件重新读取，无须重新保存项目。
+
 项目表单必填名称与立项地区，旧客户端可省略地区。旧库升级将地区补为空并保留已有字段。写入和返回的 `policy_document_ids` 仅表示人工关联，改名或补地区不会清除。只读 `policy_matches` 以制度 ID 为键，值与清单制度的 `match_kind` 一致。明确计划 (program)、单位及类型 (institution)、人工确认 (manual) 和历史关联 (legacy) 参与审查。仅地区建议 (region) 不触发审查，可在项目编辑中确认。
 
 制度库与办理导航：

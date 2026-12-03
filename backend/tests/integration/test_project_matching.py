@@ -6,6 +6,7 @@ from invoice_sorting.migration.merge_apply import apply_catalog
 from invoice_sorting.migration.merge_index import load_local_index
 from invoice_sorting.migration.merge_plan_catalog import plan_catalog
 from invoice_sorting.policies.matching import match_kind, matches
+from invoice_sorting.policies.project_names import initial_rules
 from tests.integration.test_batches_helpers import make_expense
 
 
@@ -74,6 +75,7 @@ def test_institution_requires_both_issuer_and_type():
             "institution",
             "上海市",
             "示例大学",
+            initial_rules(),
         )
 
     assert match("示例大学横向课题") == "institution"

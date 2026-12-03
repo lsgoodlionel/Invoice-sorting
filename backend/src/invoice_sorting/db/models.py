@@ -77,6 +77,19 @@ class Project(Base):
     ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
+class ProjectNameRule(Base):
+    __tablename__ = "project_name_rule"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    seed_key: Mapped[str | None] = mapped_column(String(50), unique=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list)
+    suggestions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    title_terms: Mapped[list[str]] = mapped_column(JSON, default=list)
+    region: Mapped[str] = mapped_column(String(30), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class PolicyDocument(Base):
     """账套内的科研经费制度原文；内置制度与管理员上传的文件使用同一存储。"""
 

@@ -20,6 +20,7 @@ from invoice_sorting.db.session import create_db_engine, init_db, make_session_f
 from invoice_sorting.expenses.pricing import backfill_expense_display_fields
 from invoice_sorting.importer.lodging_backfill import backfill_lodging_dates
 from invoice_sorting.importer.travel_scope import backfill_travel_scopes
+from invoice_sorting.policies.project_names import seed_project_names
 from invoice_sorting.policies.seed import seed_policies
 from invoice_sorting.settings.service import region_policy
 
@@ -42,6 +43,7 @@ def open_business_db(settings: Settings) -> tuple[Engine, sessionmaker[Session]]
 def _seed(session: Session, settings: Settings) -> None:
     seed_defaults(session)
     seed_policies(session, settings)
+    seed_project_names(session)
     sync_default_keywords(session)
     sync_default_rules(session)
     sync_platform_category_flags(session)
