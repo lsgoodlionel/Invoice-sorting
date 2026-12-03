@@ -9,7 +9,7 @@ import { invalidateWorkflow } from '../../api/hooks/invalidate';
 import { PolicyProposals } from './PolicyProposals';
 
 const LEVELS: Record<string, string> = {
-  national: '国家级', ministerial: '部委级', provincial: '省级', municipal: '地方级', institution: '单位制度',
+  national: '国家级', ministerial: '部委级', provincial: '地方级', municipal: '地方级', institution: '企业与单位',
 };
 
 function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnly: boolean }) {
@@ -64,6 +64,12 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   const { data: documents = [] } = usePolicies();
   const client = useQueryClient();
   const [opened, setOpened] = useState<string | null>(null);
+  const grouped = [
+    { label: '国家级', levels: ['national'] },
+    { label: '部委级', levels: ['ministerial'] },
+    { label: '地方级', levels: ['provincial', 'municipal'] },
+    { label: '企业与单位', levels: ['institution'] },
+  ].map((group) => ({ ...group, documents: documents.filter((item) => group.levels.includes(item.level)).sort((a, b) => (b.published_on ?? '').localeCompare(a.published_on ?? '') || a.title.localeCompare(b.title, 'zh-CN')) }));
   const [preview, setPreview] = useState<PolicyDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -89,8 +95,11 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   });
   return <Stack gap="md">
     <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目匹配制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>
-    <Accordion variant="separated" value={opened} onChange={setOpened}>
-      {documents.map((document) => <Accordion.Item key={document.id} value={String(document.id)}>
+    <Accordion variant="separated" multiple>
+      {grouped.map((group) => <Accordion.Item key={group.label} value={group.label}>
+        <Accordion.Control>{group.label} · {group.documents.length} 份制度</Accordion.Control>
+        <Accordion.Panel><Accordion variant="contained" value={opened} onChange={setOpened}>
+      {group.documents.map((document) => <Accordion.Item key={document.id} value={String(document.id)}>
         <Accordion.Control><Group gap="xs"><Badge variant="light">{LEVELS[document.level] ?? document.level}</Badge><Text fw={600}>{document.title}</Text><Text size="xs" c="dimmed">{document.document_no}</Text></Group></Accordion.Control>
         <Accordion.Panel><Stack gap="sm">
           <Text size="sm">{document.summary}</Text>
@@ -104,6 +113,8 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
           {!readOnly && !document.built_in && <PolicyProposals id={document.id} />}
           <PolicyRules document={document} readOnly={readOnly} />
         </Stack></Accordion.Panel>
+      </Accordion.Item>)}
+        </Accordion></Accordion.Panel>
       </Accordion.Item>)}
     </Accordion>
     {!readOnly && <Accordion><Accordion.Item value="upload"><Accordion.Control>上传本单位或其他地区管理制度</Accordion.Control><Accordion.Panel>

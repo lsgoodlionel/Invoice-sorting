@@ -57,7 +57,7 @@ describe('ProjectSelect', () => {
     await user.click(screen.getByRole('combobox', { name: '经费项目' }));
     await user.click(await screen.findByRole('option', { name: /新建经费项目/ }));
     await screen.findByLabelText(/立项地区/, { selector: "input" });
-    await user.type(screen.getByLabelText(/名称/), ' 科研B ');
+    await user.type(screen.getByRole('combobox', { name: '名称' }), ' 科研B ');
     await user.type(screen.getByLabelText(/立项地区/, { selector: "input" }), '上海市');
     await user.click(screen.getByRole('button', { name: '创建并选中' }));
 
