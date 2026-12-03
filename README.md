@@ -152,10 +152,10 @@ curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/d
 
 ### 按版本安装与回滚
 
-脚本默认走 `release` 通道：从 GitHub Releases 下载**固定版本**的发布包并逐个校验 SHA-256，任何时候装到的都是同一份通过了完整 CI 的产物，而不是「当时的 main」。当前正式版 **v0.7.0**：新增科研经费制度库、项目规则审核与办理导航；升级前请备份账套，并核对项目关联的制度与期限。[v0.7.0 发布说明](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.7.0) · [上一版 v0.6.2](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.6.2)
+脚本默认走 `release` 通道：从 GitHub Releases 下载**固定版本**的发布包并逐个校验 SHA-256，任何时候装到的都是同一份通过了完整 CI 的产物，而不是「当时的 main」。当前正式版 **v0.8.0**：简化项目与制度匹配、单位规则导入及办理导航，并新增图片票据识别；升级前请备份账套。[v0.8.0 发布说明](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.8.0) · [上一版 v0.7.0](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.7.0)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/deploy/install.sh | sudo VERSION=v0.7.0 bash
+curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/deploy/install.sh | sudo VERSION=v0.8.0 bash
 ```
 
 把 `VERSION` 换成旧版本号重跑一次就是回滚。查看当前版本：
