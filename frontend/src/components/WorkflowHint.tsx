@@ -1,7 +1,8 @@
 import { Alert, Anchor, Button, Checkbox, Group, Stack, Text } from '@mantine/core';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { IconChevronRight, IconLayoutDashboard } from '@tabler/icons-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import type { Attachment } from '../api/types';
 import { queryKeys } from '../api/hooks/keys';
 import { invalidateWorkflow } from '../api/hooks/invalidate';
@@ -81,6 +82,40 @@ function Packing({ data, isFetching, compact }: { data: Overview; isFetching: bo
   </Stack>;
 }
 
+const steps = [
+  { page: 'collect', label: '收集凭证' },
+  { page: 'expenses', label: '核对清单' },
+  { page: 'batches', label: '打包外发' },
+] as const;
+
+function WorkflowBar({ page, children }: { page: Props['page'] | 'collect'; children: ReactNode }) {
+  const location = useLocation();
+  return (
+    <Group role="region" aria-label="办理提示" align="flex-start" gap="xs" px="xs" py={6} bg="ink.0" fz="sm"
+      style={{ border: '1px solid var(--mantine-color-ink-2)', borderRadius: 'var(--mantine-radius-md)', overflowWrap: 'anywhere' }}>
+      <Group component="nav" aria-label="办理步骤" gap={2} wrap="nowrap">
+        {steps.map(({ page: step, label }, index) => (
+          <Fragment key={step}>
+            {index > 0 && <IconChevronRight size={14} color="var(--mantine-color-ink-5)" aria-hidden />}
+            <Button component={Link} size="sm" px={6} h={32} to={page === step ? location : `/${step}`}
+              aria-current={page === step ? 'step' : undefined} variant={page === step ? 'filled' : 'subtle'}>
+              {label}
+            </Button>
+          </Fragment>
+        ))}
+      </Group>
+      <Button component={Link} to="/guide" size="sm" h={32} px="xs" variant="white"
+        aria-current={page === 'guide' ? 'page' : undefined} leftSection={<IconLayoutDashboard size={16} aria-hidden />}
+        style={{ border: '1px solid var(--mantine-color-ink-6)' }}>
+        办理工作台
+      </Button>
+      <Group gap="xs" mih={32} ml="auto" style={{ minWidth: 0 }}>
+        {children}
+      </Group>
+    </Group>
+  );
+}
+
 export function CollectHint() {
   // 待归属区负责加载和定时刷新，提示只订阅同一份附件数据。
   const { data: count } = useQuery({
@@ -88,11 +123,10 @@ export function CollectHint() {
     queryFn: skipToken,
     select: (files: Attachment[]) => files.length,
   });
-  return <Group gap="md" role="region" aria-label="办理提示">
+  return <WorkflowBar page="collect">
     {count ? <Anchor size="sm" href="#unassigned">{count} 份待归属</Anchor>
       : <Text size="sm" c="dimmed">上传后确认分组</Text>}
-    <Anchor component={Link} size="sm" to="/expenses">核对清单</Anchor>
-  </Group>;
+  </WorkflowBar>;
 }
 
 export function WorkflowHint(props: Props) {
@@ -102,23 +136,23 @@ export function WorkflowHint(props: Props) {
     staleTime: 30_000,
     meta: { silent: true },
   });
-  if (isError && !data) return <Anchor component="button" size="sm" onClick={() => void refetch()}>待办读取失败，重试</Anchor>;
-  if (!data) return null;
-
   const guide = props.page === 'guide';
-  const ready = readyCount(data);
-  return <Stack gap="xs" fz="sm" aria-label="办理提示" role="region" style={{ overflowWrap: 'anywhere' }}>
-    {isError && <Anchor component="button" size="sm" onClick={() => void refetch()}>待办更新失败，重新读取</Anchor>}
-    {guide && <Group gap="md">
-      <Anchor component={Link} size="sm" to="/collect">{data.unassigned ? `${data.unassigned} 份待归属` : '上传凭证'}</Anchor>
-      <Anchor component={Link} size="sm" to="/expenses">核对清单</Anchor>
-    </Group>}
-    {(guide || props.page === 'expenses') && <Group gap="md" align="flex-start">
-      <ExpenseTasks data={data} onOpen={props.page === 'expenses' ? props.onOpen : undefined} />
-      {!guide && (ready > 0
-        ? <Anchor component={Link} size="sm" to="/batches">{ready} 条可打包，前往批次</Anchor>
-        : <Anchor component={Link} size="sm" to="/collect">收集凭证</Anchor>)}
-    </Group>}
-    {(guide || props.page === 'batches') && <Packing data={data} compact={!guide} isFetching={isFetching || isError} />}
-  </Stack>;
+  const ready = data ? readyCount(data) : 0;
+  return (
+    <WorkflowBar page={props.page}>
+      {isError && <Anchor component="button" size="sm" onClick={() => void refetch()}>
+        {data ? '待办更新失败，重新读取' : '待办读取失败，重试'}
+      </Anchor>}
+      {!data && !isError && <Text size="sm" c="dimmed" role="status">读取待办中…</Text>}
+      {data && guide && <Anchor component={Link} size="sm" to="/collect">
+        {data.unassigned ? `${data.unassigned} 份待归属` : '上传凭证'}
+      </Anchor>}
+      {data && (guide || props.page === 'expenses') &&
+        <ExpenseTasks data={data} onOpen={props.page === 'expenses' ? props.onOpen : undefined} />}
+      {props.page === 'expenses' && ready > 0 &&
+        <Anchor component={Link} size="sm" to="/batches">{ready} 条可打包，前往批次</Anchor>}
+      {data && (guide || props.page === 'batches') &&
+        <Packing data={data} compact={!guide} isFetching={isFetching || isError} />}
+    </WorkflowBar>
+  );
 }

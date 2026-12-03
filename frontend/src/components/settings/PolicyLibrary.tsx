@@ -1,3 +1,4 @@
+import { ExpansionControls } from './ExpansionControls';
 import { Table, Alert, Button, FileInput, Group, Modal, NativeSelect, NumberInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LibraryForm, LibraryToggle } from './LibraryToggle';
@@ -11,7 +12,12 @@ import { PolicyProposals } from './PolicyProposals';
 
 import { groupPolicies, LEVELS, ruleCondition } from './policyPresentation';
 
-function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnly: boolean }) {
+function PolicyRules({ document, readOnly, formOpen, toggleForm }: {
+  document: PolicyDocument;
+  readOnly: boolean;
+  formOpen: boolean;
+  toggleForm: () => void;
+}) {
   const client = useQueryClient();
   const [article, setArticle] = useState('');
   const [title, setTitle] = useState('');
@@ -45,7 +51,7 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
           onClick={() => { if (window.confirm(`撤销关联项目规则“${rule.title}”？`)) remove.mutate(rule.id); }}>撤销项目规则</Button>}
     </Alert>)}
     {remove.error && <Alert color="red">{remove.error.message}</Alert>}
-    {!readOnly && !document.built_in && <LibraryForm label="录入核对过的条款">
+    {!readOnly && !document.built_in && <LibraryForm label="录入核对过的条款" expanded={formOpen} onToggle={toggleForm}>
       <Stack gap="xs">
         <TextInput label="条款" value={article} onChange={(e) => setArticle(e.currentTarget.value)} placeholder="如：第十五条" />
         <TextInput label="规则名称" value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
@@ -66,6 +72,14 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   const [ascending, setAscending] = useState(false);
   const grouped = groupPolicies(documents, ascending);
   const [openGroups, setOpenGroups] = useState<string[]>([]);
+  const [forms, setForms] = useState<number[]>([]);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const setAll = (open: boolean) => {
+    setOpenGroups(open ? grouped.map(group => group.label) : []);
+    setOpened(open ? documents.map(doc => doc.id) : []);
+    setForms(open && !readOnly ? documents.filter(doc => !doc.built_in).map(doc => doc.id) : []);
+    setUploadOpen(open && !readOnly);
+  };
   const [preview, setPreview] = useState<PolicyDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -91,7 +105,11 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   });
   return <Stack gap="md">
     <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目匹配制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>
-    <NativeSelect label="组内发布日期排序" value={ascending ? 'asc' : 'desc'} onChange={(e) => setAscending(e.currentTarget.value === 'asc')} data={[{ value: 'desc', label: '从新到旧' }, { value: 'asc', label: '从旧到新' }]} />
+    <Group justify="space-between" align="end">
+      <ExpansionControls onChange={setAll}
+        scope={readOnly ? '全部层级与制度详情' : '全部层级、制度详情、条款录入与上传表单'} />
+      <NativeSelect size="xs" label="组内发布日期排序" value={ascending ? 'asc' : 'desc'} onChange={(e) => setAscending(e.currentTarget.value === 'asc')} data={[{ value: 'desc', label: '从新到旧' }, { value: 'asc', label: '从旧到新' }]} />
+    </Group>
     <Table aria-label="经费制度库" verticalSpacing={3} horizontalSpacing="xs"
       style={{ tableLayout: 'fixed', overflowWrap: 'anywhere' }}>
       <Table.Thead><Table.Tr>
@@ -126,7 +144,9 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
                     <Table.Td>{document.published_on ?? '待核对'}</Table.Td>
                     <Table.Td>{document.rules.length}</Table.Td>
                   </Table.Tr>}
-                  {visible && <Table.Tr style={{ display: expanded ? undefined : 'none' }}>
+                  {/* 保留自建制度的录入草稿和待确认条款。 */}
+                  {(visible || (!readOnly && !document.built_in)) && (
+                    <Table.Tr style={{ display: expanded && visible ? undefined : 'none' }}>
                     <Table.Td colSpan={3}>
                       <Stack gap="xs" py="xs">
                         <Text size="sm">{document.summary}</Text>
@@ -139,10 +159,14 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
                         </Group>
                         <Text size="xs" c="dimmed">文件 SHA-256：{document.sha256}</Text>
                         {!readOnly && !document.built_in && <PolicyProposals id={document.id} />}
-                        <PolicyRules document={document} readOnly={readOnly} />
+                        <PolicyRules document={document} readOnly={readOnly}
+                          formOpen={forms.includes(document.id)}
+                          toggleForm={() => setForms(current => current.includes(document.id)
+                            ? current.filter(id => id !== document.id) : [...current, document.id])} />
                       </Stack>
                     </Table.Td>
-                  </Table.Tr>}
+                    </Table.Tr>
+                  )}
                 </Fragment>
               );
             })}
@@ -150,7 +174,8 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
         );
       })}
     </Table>
-    {!readOnly && <LibraryForm label="上传本单位或其他地区管理制度">
+    {!readOnly && <LibraryForm label="上传本单位或其他地区管理制度"
+      expanded={uploadOpen} onToggle={() => setUploadOpen(!uploadOpen)}>
       <Stack gap="xs">
         <Text size="sm">保存后，在展开的制度中点击“识别分类凭证规则”，核对并确认后生效。</Text>
         <FileInput label="制度原文 PDF" accept="application/pdf" value={file} onChange={setFile} />

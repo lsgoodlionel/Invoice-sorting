@@ -80,6 +80,8 @@ class Project(Base):
 class ProjectNameRule(Base):
     __tablename__ = "project_name_rule"
 
+    category: Mapped[str] = mapped_column(String(30), default="")
+
     id: Mapped[int] = mapped_column(primary_key=True)
     seed_key: Mapped[str | None] = mapped_column(String(50), unique=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)

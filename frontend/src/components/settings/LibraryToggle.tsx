@@ -1,5 +1,5 @@
 import { Text, UnstyledButton } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 interface ToggleProps {
   label: string;
@@ -19,12 +19,11 @@ export function LibraryToggle({ label, expanded, onToggle }: ToggleProps) {
   );
 }
 
-export function LibraryForm({ label, children }: { label: string; children: ReactNode }) {
-  const [expanded, setExpanded] = useState(false);
+export function LibraryForm({ children, ...toggle }: ToggleProps & { children: ReactNode }) {
   return (
     <div>
-      <LibraryToggle label={label} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
-      <div hidden={!expanded}>{children}</div>
+      <LibraryToggle {...toggle} />
+      <div hidden={!toggle.expanded}>{children}</div>
     </div>
   );
 }

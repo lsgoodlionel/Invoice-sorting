@@ -1,3 +1,4 @@
+import { ExpansionControls } from './ExpansionControls';
 import { AdjustmentHistory } from './Adjustments';
 import { Badge, Button, Group, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import { modals } from '@mantine/modals';
@@ -45,6 +46,18 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
   const remove = useRemoveRule();
   const [editing, setEditing] = useState<ChecklistRule | 'new' | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const groups = groupRules(rules);
+  const setAll = (open: boolean) => {
+    const keys = new Set<string>();
+    if (open) {
+      for (const [id, types] of groups) {
+        const category = String(id ?? 'general');
+        keys.add(category);
+        for (const kind of types.keys()) keys.add(`${category}:${kind}`);
+      }
+    }
+    setExpanded(keys);
+  };
   const toggle = (key: string) => setExpanded((current) => {
     const next = new Set(current);
     if (next.has(key)) next.delete(key);
@@ -66,6 +79,7 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
         <Text size="xs" c="dimmed">规则只做提醒，以学校现行规定为准。</Text>
         <AdjustmentHistory kind="rule" admin={!readOnly} /><Button size="xs" variant="outline" onClick={() => setEditing('new')}>{readOnly ? '申请新增规则' : '新增规则'}</Button>
       </Group>
+      <ExpansionControls scope="全部分类与凭证类型" onChange={setAll} />
       <div className="table-scroll">
         <Table className="ledger-table" aria-label="凭证清单规则" miw={540} verticalSpacing={3} horizontalSpacing="xs" layout="fixed">
           <Table.Thead>
@@ -78,7 +92,7 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {groupRules(rules).map(([id, types]) => {
+            {groups.map(([id, types]) => {
               const category = categoryName(id);
               const key = String(id ?? 'general');
               const count = [...types.values()].reduce((sum, rows) => sum + rows.length, 0);

@@ -56,3 +56,25 @@ test('member submits an adjustment for the expanded row without a direct write',
     { method: 'POST', url: '/api/adjustments/rule', body: { target_id: 7, reason: '补充说明' } },
   ]));
 });
+
+test.each([true, false])('keyboard expands and clears every category and type, readOnly=%s', async (readOnly) => {
+  const { user } = setup(readOnly);
+  const general = await screen.findByRole('button', { name: '通用' });
+  expect(screen.getByRole('group', { name: '全部分类与凭证类型' })).toBeVisible();
+  await user.click(general);
+  const expand = screen.getByRole('button', { name: '全部展开' });
+  expand.focus();
+  await user.keyboard(' ');
+  expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(4);
+  expect(screen.getByText(hint)).toBeVisible();
+  expect(screen.getByText('仅材料费')).toBeVisible();
+  expect(screen.getAllByRole('button', { name: readOnly ? '申请调整' : '编辑' })).toHaveLength(2);
+  await user.tab();
+  expect(screen.getByRole('button', { name: '全部收起' })).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(screen.queryByText('仅材料费')).toBeNull();
+  expect(general).toHaveAttribute('aria-expanded', 'false');
+  await user.click(general);
+  expect(screen.getByRole('button', { name: '通用 · 支付记录', expanded: false })).toBeVisible();
+  expect(screen.queryByText(hint)).toBeNull();
+});
