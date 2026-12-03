@@ -152,10 +152,10 @@ curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/d
 
 ### 按版本安装与回滚
 
-当前正式版 **v0.9.0** 支持按企业匹配凭证规则、按账套维护项目名称库、成员申请及管理员审批。升级前请备份账套。安装脚本从 GitHub Releases 下载指定版本并校验 SHA-256。[发布说明](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.9.0) · [上一版 v0.8.0](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.8.0)
+当前正式版 **v0.10.0** 提供紧凑规则表格、水平设置页签及业务页办理提示。升级前请备份账套。安装脚本从 GitHub Releases 下载指定版本并校验 SHA-256。[发布说明](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.10.0) · [上一版 v0.9.0](https://github.com/lsgoodlionel/Invoice-sorting/releases/tag/v0.9.0)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/deploy/install.sh | sudo VERSION=v0.9.0 bash
+curl -fsSL https://raw.githubusercontent.com/lsgoodlionel/Invoice-sorting/main/deploy/install.sh | sudo VERSION=v0.10.0 bash
 ```
 
 把 `VERSION` 换成旧版本号重跑一次就是回滚。查看当前版本：
