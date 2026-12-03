@@ -14,6 +14,7 @@ def test_builtin_pdfs_and_project_review(client):
         "nsfc-2021",
         "nsfc-integrity-2026",
         "nssf-2021",
+        "central-research-2021",
         "nsfc-2026",
         "shanghai-2023",
         "beijing-2021",
@@ -171,3 +172,27 @@ def test_integrity_effective_boundary(client):
             summary="论文 翻译与ｕ盘",
         )
         assert {r["article"] for r in expense["policy_review"]} == expected
+
+
+def test_central_travel_guidance_only_after_effective_date(client):
+    policies = client.get("/api/policies").json()["data"]
+    doc = next(p for p in policies if p["code"] == "central-research-2021")
+    pdf = client.get(doc["pdf_url"])
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+    project = client.post(
+        "/api/projects",
+        json={
+            "name": "中央财政科研课题",
+            "policy_document_ids": [doc["id"]],
+        },
+    ).json()["data"]
+    for day, expected in [("2021-08-04", []), ("2021-08-05", [("四（十三）", "info")])]:
+        row = make_expense(
+            client,
+            project_id=project["id"],
+            merchant="宾馆",
+            cents=20000,
+            spent_on=day,
+            summary="住宿费",
+        )
+        assert [(f["article"], f["severity"]) for f in row["policy_review"]] == expected

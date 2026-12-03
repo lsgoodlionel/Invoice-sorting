@@ -8,9 +8,7 @@ import type { PolicyDocument } from '../../api/types';
 import { invalidateWorkflow } from '../../api/hooks/invalidate';
 import { PolicyProposals } from './PolicyProposals';
 
-const LEVELS: Record<string, string> = {
-  national: '国家级', ministerial: '部委级', provincial: '地方级', municipal: '地方级', institution: '企业与单位',
-};
+import { groupPolicies, LEVELS, ruleCondition } from './policyPresentation';
 
 function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnly: boolean }) {
   const client = useQueryClient();
@@ -40,7 +38,7 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
     {document.rules.length === 0 && <Text size="sm" c="dimmed">尚未录入审核规则；该制度目前仅供查阅，不触发自动审核。</Text>}
     {document.rules.map((rule) => <Alert key={rule.id} color={rule.severity === 'warning' ? 'orange' : 'gray'} title={`${rule.article} · ${rule.title}`}>
       <Text size="sm">{rule.explanation}</Text>
-      <Text size="xs" c="dimmed">{rule.check_kind === 'reference' ? '阅读参考' : '符合条件时提示人工核对'}</Text>
+      <Text size="xs" c="dimmed">{rule.enabled ? '启用' : '停用'} · {rule.severity === 'warning' ? '人工复核警示' : '参考提示'} · {ruleCondition(rule)}</Text>
       {rule.check_kind === 'material_review' && !readOnly && !document.built_in &&
         <Button size="xs" variant="subtle" loading={remove.isPending}
           onClick={() => { if (window.confirm(`撤销关联项目规则“${rule.title}”？`)) remove.mutate(rule.id); }}>撤销项目规则</Button>}
@@ -64,12 +62,9 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
   const { data: documents = [] } = usePolicies();
   const client = useQueryClient();
   const [opened, setOpened] = useState<string | null>(null);
-  const grouped = [
-    { label: '国家级', levels: ['national'] },
-    { label: '部委级', levels: ['ministerial'] },
-    { label: '地方级', levels: ['provincial', 'municipal'] },
-    { label: '企业与单位', levels: ['institution'] },
-  ].map((group) => ({ ...group, documents: documents.filter((item) => group.levels.includes(item.level)).sort((a, b) => (b.published_on ?? '').localeCompare(a.published_on ?? '') || a.title.localeCompare(b.title, 'zh-CN')) }));
+  const [ascending, setAscending] = useState(false);
+  const grouped = groupPolicies(documents, ascending);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
   const [preview, setPreview] = useState<PolicyDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -91,23 +86,25 @@ export function PolicyLibrary({ readOnly }: { readOnly: boolean }) {
       if (expiresOn) form.append('expires_on', expiresOn);
       return request<PolicyDocument>('/policies', { method: 'POST', form });
     },
-    onSuccess: async (saved) => { setOpened(String(saved.id)); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]); },
+    onSuccess: async (saved) => { setOpened(String(saved.id)); setOpenGroups(prev => [...new Set([...prev, groupPolicies([saved], false).find(group => group.documents.length)!.label])]); setFile(null); setTitle(''); setPublishedOn(''); setEffectiveOn(''); setExpiresOn(''); await Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]); },
   });
   return <Stack gap="md">
     <Text size="sm" c="dimmed">原文 PDF 随账套保存；条款显示来源与适用范围。项目匹配制度后，清单详情会提示可自动识别的风险，其他条款供人工核对。</Text>
-    <Accordion variant="separated" multiple>
+    <NativeSelect label="组内发布日期排序" value={ascending ? 'asc' : 'desc'} onChange={(e) => setAscending(e.currentTarget.value === 'asc')} data={[{ value: 'desc', label: '从新到旧' }, { value: 'asc', label: '从旧到新' }]} />
+    <Accordion variant="separated" multiple value={openGroups} onChange={setOpenGroups}>
       {grouped.map((group) => <Accordion.Item key={group.label} value={group.label}>
         <Accordion.Control>{group.label} · {group.documents.length} 份制度</Accordion.Control>
         <Accordion.Panel><Accordion variant="contained" value={opened} onChange={setOpened}>
       {group.documents.map((document) => <Accordion.Item key={document.id} value={String(document.id)}>
-        <Accordion.Control><Group gap="xs"><Badge variant="light">{LEVELS[document.level] ?? document.level}</Badge><Text fw={600}>{document.title}</Text><Text size="xs" c="dimmed">{document.document_no}</Text></Group></Accordion.Control>
+        <Accordion.Control><Group gap="xs"><Badge variant="light">{LEVELS[document.level] ?? '待核对层级'}</Badge><Text fw={600}>{document.title}</Text><Text size="xs" c="dimmed">{document.document_no} · 发布 {document.published_on ?? '日期待核对'} · {document.rules.length} 条</Text></Group></Accordion.Control>
         <Accordion.Panel><Stack gap="sm">
           <Text size="sm">{document.summary}</Text>
-          <Text size="xs" c="dimmed">{document.issuer} · {document.region} · 生效 {document.effective_on ?? '待核对'}{document.expires_on ? ` · 有效至 ${document.expires_on}` : ''}</Text>
+          <Text size="xs" c="dimmed">{document.built_in ? '内置制度' : '上传制度'} · {document.active ? '启用' : '停用'} · {document.issuer || '发文机关待核对'} · {document.region || '适用地区待核对'} · 生效 {document.effective_on ?? '待核对'} · 有效至 {document.expires_on ?? '原记录未注明'}</Text>
           <Group gap="xs">
             <Button size="xs" variant="outline" onClick={() => setPreview(document)}>在线预览 PDF</Button>
             <Button size="xs" component="a" href={`${document.pdf_url}?download=1`}>下载完整 PDF</Button>
             {document.source_url && <Button size="xs" variant="subtle" component="a" href={document.source_url} target="_blank" rel="noreferrer">主管部门原文</Button>}
+            {document.pdf_source_url && document.pdf_source_url !== document.source_url && <Button size="xs" variant="subtle" component="a" href={document.pdf_source_url} target="_blank" rel="noreferrer">原文附件来源</Button>}
           </Group>
           <Text size="xs" c="dimmed">文件 SHA-256：{document.sha256}</Text>
           {!readOnly && !document.built_in && <PolicyProposals id={document.id} />}
