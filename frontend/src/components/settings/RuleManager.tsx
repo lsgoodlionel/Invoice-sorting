@@ -1,3 +1,4 @@
+import { AdjustmentHistory } from './Adjustments';
 import { Accordion, Badge, Button, Group, Stack, Table, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useState } from 'react';
@@ -27,7 +28,7 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
     <Stack gap="xs">
       <Group justify="space-between">
         <Text size="xs" c="dimmed">规则只做提醒，以学校现行规定为准。</Text>
-        {!readOnly && <Button size="xs" variant="outline" onClick={() => setEditing('new')}>新增规则</Button>}
+        <AdjustmentHistory kind="rule" admin={!readOnly} /><Button size="xs" variant="outline" onClick={() => setEditing('new')}>{readOnly ? '申请新增规则' : '新增规则'}</Button>
       </Group>
       <Accordion variant="separated" multiple>
       {grouped.map((group) => <Accordion.Item key={group.id ?? 'general'} value={String(group.id ?? 'general')}>
@@ -47,12 +48,10 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
                 <Table.Td><Text size="xs" className="num">{describeCondition(rule.condition)}</Text></Table.Td>
                 <Table.Td><Text size="xs" c="dimmed" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{rule.hint}</Text></Table.Td>
                 <Table.Td>
-                  {!readOnly && (
-                    <Group gap={4} justify="flex-end" wrap="nowrap">
-                      <Button size="compact-xs" variant="subtle" onClick={() => setEditing(rule)}>编辑</Button>
-                      <Button size="compact-xs" variant="subtle" color="red" onClick={() => confirmRemove(rule)}>删除</Button>
-                    </Group>
-                  )}
+                  <Group gap={4} justify="flex-end" wrap="nowrap">
+                      <Button size="compact-xs" variant="subtle" onClick={() => setEditing(rule)}>{readOnly ? '申请调整' : '编辑'}</Button>
+                      {!readOnly && <Button size="compact-xs" variant="subtle" color="red" onClick={() => confirmRemove(rule)}>删除</Button>}
+                  </Group>
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -61,7 +60,7 @@ export function RuleManager({ readOnly = false }: { readOnly?: boolean }) {
       </div></Accordion.Panel></Accordion.Item>)}
         </Accordion></Accordion.Panel></Accordion.Item>)}
       </Accordion>
-      <RuleModal editing={editing} onClose={() => setEditing(null)} />
+      <RuleModal apply={readOnly} editing={editing} onClose={() => setEditing(null)} />
     </Stack>
   );
 }

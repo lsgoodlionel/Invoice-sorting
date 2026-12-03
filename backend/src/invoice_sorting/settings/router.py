@@ -11,7 +11,7 @@ from invoice_sorting.auth.deps import ADMIN_ONLY
 from invoice_sorting.common.errors import ok
 from invoice_sorting.config import Settings
 from invoice_sorting.expenses.recompute import refresh_auto_travel_scopes, refresh_open_expenses
-from invoice_sorting.settings import catalog, rules
+from invoice_sorting.settings import adjustments, catalog, rules
 from invoice_sorting.settings.deps import ConfigDep, SessionDep
 from invoice_sorting.settings.schemas import AppSettingsUpdate, present_values
 from invoice_sorting.settings.service import (
@@ -23,6 +23,7 @@ from invoice_sorting.settings.service import (
 router = APIRouter(prefix="/api", tags=["设置"])
 router.include_router(catalog.router)
 router.include_router(rules.router)
+router.include_router(adjustments.router)
 
 
 def _with_paths(values: dict[str, Any], config: Settings) -> dict[str, Any]:
