@@ -194,6 +194,7 @@ def add_rule(document_id: int, body: RuleInput, session: SessionDep) -> dict[str
 
 
 class Confirmation(BaseModel):
+    scope: Literal["project", "ledger"] = "project"
     ids: list[str] = Field(min_length=1, max_length=500)
 
 
@@ -223,8 +224,18 @@ def _proposals(document_id: int, session: SessionDep, config: ConfigDep) -> dict
         for r in session.scalars(select(ChecklistRule))
         if not r.condition
     }
+    linked = {
+        (r.config.get("category"), r.config.get("attachment_kind"), r.config.get("level"))
+        for r in document.rules
+        if r.enabled and r.check_kind == "material_review"
+    }
     for row in rows.values():
-        row["exists"] = (row["category_id"], row["attachment_kind"], row["level"]) in existing
+        row["exists"] = (row["category"], row["attachment_kind"], row["level"]) in linked
+        row["ledger_exists"] = (
+            row["category_id"],
+            row["attachment_kind"],
+            row["level"],
+        ) in existing
     return rows
 
 
@@ -244,7 +255,25 @@ def confirm_rules(
     count = 0
     for token in dict.fromkeys(body.ids):
         row = rows[token]
-        if row["exists"]:
+        if body.scope == "project":
+            if not row["exists"]:
+                required = row["level"] == "required"
+                session.add(
+                    PolicyRule(
+                        document=document,
+                        article=f"第{row['page']}页",
+                        title=f"{row['category']} {'必需' if required else '建议'} {row['label']}",
+                        explanation=row["quote"],
+                        check_kind="material_review",
+                        config={
+                            k: row[k] for k in ("category", "attachment_kind", "level", "page")
+                        },
+                        severity="warning" if required else "info",
+                    )
+                )
+                count += 1
+            continue
+        if row["ledger_exists"]:
             continue
         session.add(
             ChecklistRule(
@@ -258,6 +287,23 @@ def confirm_rules(
         count += 1
     if count:
         session.flush()
-        refresh_open_expenses(session, config)
+        if body.scope == "ledger":
+            refresh_open_expenses(session, config)
         session.commit()
     return ok(count)
+
+
+@router.delete("/{document_id}/materials/{rule_id}", dependencies=ADMIN_ONLY)
+def remove_material_rule(document_id: int, rule_id: int, session: SessionDep) -> dict:
+    document = _get(session, document_id)
+    rule = session.get(PolicyRule, rule_id)
+    if (
+        document.built_in
+        or not rule
+        or rule.policy_document_id != document_id
+        or rule.check_kind != "material_review"
+    ):
+        raise NotFoundError("分类凭证条款")
+    session.delete(rule)
+    session.commit()
+    return ok(None)

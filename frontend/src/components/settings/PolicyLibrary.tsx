@@ -20,6 +20,10 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
   const [kind, setKind] = useState('reference');
   const [keywords, setKeywords] = useState('');
   const [amount, setAmount] = useState<number | string>('');
+  const remove = useMutation({
+    mutationFn: (ruleId: number) => api.del(`/policies/${document.id}/materials/${ruleId}`),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['policies'] }), client.invalidateQueries({ queryKey: ['projects'] }), invalidateWorkflow(client)]),
+  });
   const add = useMutation({
     mutationFn: () => api.post(`/policies/${document.id}/rules`, {
       article, title, explanation, check_kind: kind,
@@ -37,7 +41,11 @@ function PolicyRules({ document, readOnly }: { document: PolicyDocument; readOnl
     {document.rules.map((rule) => <Alert key={rule.id} color={rule.severity === 'warning' ? 'orange' : 'gray'} title={`${rule.article} · ${rule.title}`}>
       <Text size="sm">{rule.explanation}</Text>
       <Text size="xs" c="dimmed">{rule.check_kind === 'reference' ? '阅读参考' : '符合条件时提示人工核对'}</Text>
+      {rule.check_kind === 'material_review' && !readOnly && !document.built_in &&
+        <Button size="xs" variant="subtle" loading={remove.isPending}
+          onClick={() => { if (window.confirm(`撤销关联项目规则“${rule.title}”？`)) remove.mutate(rule.id); }}>撤销项目规则</Button>}
     </Alert>)}
+    {remove.error && <Alert color="red">{remove.error.message}</Alert>}
     {!readOnly && !document.built_in && <Accordion><Accordion.Item value="new"><Accordion.Control>录入核对过的条款</Accordion.Control><Accordion.Panel>
       <Stack gap="xs">
         <TextInput label="条款" value={article} onChange={(e) => setArticle(e.currentTarget.value)} placeholder="如：第十五条" />

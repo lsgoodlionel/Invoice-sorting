@@ -4,7 +4,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen.canvas import Canvas
 
-from tests.integration.test_batches_helpers import make_expense
+from tests.integration.test_batches_helpers import make_expense, png_bytes, upload
 
 
 def test_confirm_selected_rules(client):
@@ -16,7 +16,7 @@ def test_confirm_selected_rules(client):
     pdf.save()
     doc = client.post(
         "/api/policies",
-        data={"title": "图书制度"},
+        data={"title": "图书制度", "effective_on": "2026-01-01"},
         files={"file": ("a.pdf", output.getvalue(), "application/pdf")},
     ).json()["data"]
     url = f"/api/policies/{doc['id']}/proposals"
@@ -29,4 +29,22 @@ def test_confirm_selected_rules(client):
     body = {"ids": [first["id"]]}
     assert client.post(url, json=body).json()["data"] == 1
     assert client.post(url, json=body).json()["data"] == 0
+    assert "图书制度" not in str(client.get(f"/api/expenses/{expense['id']}").json())
+    project = client.post(
+        "/api/projects", json={"name": "课题", "policy_document_ids": [doc["id"]]}
+    ).json()["data"]
+    params = {"category_id": first["category_id"], "project_id": project["id"]}
+    assert not make_expense(client, spent_on="2025-12-31", **params)["policy_review"]
+    linked = make_expense(client, **params)
+    assert linked["policy_review"][0]["severity"] == "warning"
+    assert "合同" in linked["policy_review"][0]["title"]
+    receipt = upload(client, linked["id"], [("合同.png", png_bytes())], kind="contract")
+    assert not receipt["policy_review"]
+    body["scope"] = "ledger"
+    assert client.post(url, json=body).json()["data"] == 1
+    assert client.post(url, json=body).json()["data"] == 0
     assert "图书制度" in str(client.get(f"/api/expenses/{expense['id']}").json())
+    saved = next(d for d in client.get("/api/policies").json()["data"] if d["id"] == doc["id"])
+    rule_id = saved["rules"][0]["id"]
+    assert client.delete(f"/api/policies/{doc['id']}/materials/{rule_id}").status_code == 200
+    assert not client.get(url).json()["data"][0]["exists"]

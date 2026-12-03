@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from invoice_sorting.db.models import Expense, PolicyDocument
 from invoice_sorting.policies.matching import matches
+from invoice_sorting.policies.materials import review_materials
 
 
 def applicable_policies(session: Session, expense: Expense) -> list[dict]:
@@ -90,6 +91,7 @@ def review_expense(session: Session, expense: Expense) -> list[dict]:
                 }
             )
             continue
+        findings.extend(review_materials(session, expense, document))
         for rule in document.rules:
             if not rule.enabled:
                 continue
