@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from datetime import datetime
+from hashlib import sha256
 from typing import Any
 
 from fastapi import APIRouter
@@ -28,22 +29,33 @@ class PrepareBatchInput(BaseModel):
 
     project_id: int | None = None
     duplex: bool = False
+    snapshot: str | None = None
 
 
-def _eligible(session: SessionDep) -> tuple[list[Expense], int, int, list[dict[str, Any]]]:
+def _eligible(
+    session: SessionDep, batch: PrepareBatchInput | None = None
+) -> tuple[list[Expense], int, int, int, list[dict[str, Any]]]:
+    scope = select(Expense)
+    if batch is not None:
+        scope = scope.where(
+            Expense.project_id == batch.project_id, Expense.status == ExpenseStatus.COMPLETE
+        )
     rows = session.scalars(
-        select(Expense)
-        .where(
+        scope.where(
             Expense.deleted.is_(False),
             Expense.batch_id.is_(None),
-            Expense.status != ExpenseStatus.VOID,
+            Expense.status.in_(
+                (ExpenseStatus.SPENT, ExpenseStatus.INVOICED, ExpenseStatus.COMPLETE)
+            ),
         )
+        .order_by(Expense.id)
         .options(
             selectinload(Expense.checklist_items),
             selectinload(Expense.project),
             selectinload(Expense.category),
         )
     ).all()
+    spent = sum(row.status == ExpenseStatus.SPENT for row in rows)
     incomplete = 0
     policy_attention = 0
     policy_items: list[dict[str, Any]] = []
@@ -68,7 +80,12 @@ def _eligible(session: SessionDep) -> tuple[list[Expense], int, int, list[dict[s
                 )
         if not missing and not warned and expense.status == ExpenseStatus.COMPLETE:
             eligible.append(expense)
-    return eligible, incomplete, policy_attention, policy_items
+    return eligible, spent, incomplete, policy_attention, policy_items
+
+
+def _snapshot(rows: list[Expense]) -> str:
+    # 查询按 ID 排序，同额替换和单条金额变化也需要重新确认。
+    return sha256(",".join(f"{row.id}:{row.amount_cents}" for row in rows).encode()).hexdigest()
 
 
 def _groups(rows: list[Expense]) -> list[dict[str, Any]]:
@@ -80,6 +97,7 @@ def _groups(rows: list[Expense]) -> list[dict[str, Any]]:
             "project_id": project_id,
             "project_name": items[0].project.name if items[0].project else "未关联项目",
             "count": len(items),
+            "snapshot": _snapshot(items),
             "amount_cents": sum(item.amount_cents for item in items),
         }
         for project_id, items in sorted(
@@ -90,7 +108,7 @@ def _groups(rows: list[Expense]) -> list[dict[str, Any]]:
 
 @router.get("/overview")
 def overview(session: SessionDep) -> dict[str, Any]:
-    eligible, incomplete, policy_attention, policy_items = _eligible(session)
+    eligible, spent, incomplete, policy_attention, policy_items = _eligible(session)
     unassigned = (
         session.scalar(select(func.count(Attachment.id)).where(Attachment.expense_id.is_(None)))
         or 0
@@ -99,6 +117,7 @@ def overview(session: SessionDep) -> dict[str, Any]:
     return ok(
         {
             "unassigned": unassigned,
+            "spent": spent,
             "incomplete": incomplete,
             "policy_attention": policy_attention,
             "policy_items": policy_items,
@@ -112,8 +131,9 @@ def overview(session: SessionDep) -> dict[str, Any]:
 def prepare_batch(
     body: PrepareBatchInput, session: SessionDep, config: ConfigDep
 ) -> dict[str, Any]:
-    eligible, _, _, _ = _eligible(session)
-    selected = [item for item in eligible if item.project_id == body.project_id]
+    selected, *_ = _eligible(session, body)
+    if body.snapshot is not None and body.snapshot != _snapshot(selected):
+        raise AppError("可打包清单或金额已变化，请重新核对后再生成")
     if not selected:
         raise AppError("当前项目没有可快捷打包的凭证齐全记录")
     if len(selected) > MAX_BATCH_ITEMS:
