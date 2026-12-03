@@ -23,6 +23,7 @@ from invoice_sorting.importer.groups import ImportGroup, build_group
 from invoice_sorting.importer.items import EvidenceItem
 from invoice_sorting.importer.lodging_scoring import REASON_REVIEW
 from invoice_sorting.importer.schemas import ConfirmGroup
+from invoice_sorting.parsers.image_invoice import IMAGE_REVIEW
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def auto_confirm_request(group: ImportGroup) -> ConfirmGroup | None:
     summary = group.summary
     if any(warning.startswith(DUPLICATE_PREFIX) for warning in group.warnings):
         return None
-    if REASON_REVIEW in group.warnings:
+    if IMAGE_REVIEW in group.warnings or REASON_REVIEW in group.warnings:
         return None
     common = {
         "group_id": group.group_id,
@@ -87,6 +88,8 @@ def skip_reason(group: ImportGroup) -> str:
     duplicate = next((w for w in group.warnings if w.startswith(DUPLICATE_PREFIX)), None)
     if duplicate is not None:
         return duplicate
+    if IMAGE_REVIEW in group.warnings:
+        return IMAGE_REVIEW
     if REASON_REVIEW in group.warnings:
         return REASON_REVIEW
     if group.summary.amount_cents is None:
