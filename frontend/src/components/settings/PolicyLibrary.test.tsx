@@ -44,7 +44,7 @@ test('keeps groups in order and preserves expanded details when reversing dates'
   const user = userEvent.setup();
   renderWithProviders(<PolicyLibrary readOnly />);
   const group = await screen.findByRole('button', { name: '国家级 · 2 份制度' });
-  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+  expect(screen.getAllByRole('button', { expanded: false }).map(button => button.textContent)).toEqual([
     '+国家级 · 2 份制度', '+部委级 · 0 份制度', '+地方级 · 0 份制度', '+企业与单位 · 0 份制度',
   ]);
   await user.click(group);
@@ -57,4 +57,50 @@ test('keeps groups in order and preserves expanded details when reversing dates'
   expect(screen.getByText('适用范围说明')).not.toBeVisible();
   await user.click(group);
   expect(screen.getByText('适用范围说明')).toBeVisible();
+});
+
+test('keyboard controls expand all policy levels and reset children for members', async () => {
+  mockFetch({ 'GET /api/policies': [doc, { ...doc, id: 2, level: 'institution', title: '单位办法' }] });
+  const user = userEvent.setup();
+  renderWithProviders(<PolicyLibrary readOnly />);
+  await screen.findByRole('button', { name: '企业与单位 · 1 份制度' });
+  expect(screen.getByRole('group', { name: '全部层级与制度详情' })).toBeVisible();
+  const expand = screen.getByRole('button', { name: '全部展开' });
+  expand.focus();
+  await user.keyboard('{Enter}');
+  expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(6);
+  expect(screen.getAllByRole('link', { name: '下载完整 PDF' })).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: /上传|录入/ })).toBeNull();
+  await user.tab();
+  expect(screen.getByRole('button', { name: '全部收起' })).toHaveFocus();
+  await user.keyboard(' ');
+  expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(4);
+  await user.click(screen.getByRole('button', { name: /企业与单位/ }));
+  expect(screen.getByRole('button', { name: '单位办法', expanded: false })).toBeVisible();
+});
+
+test('bulk actions include upload and every editable form while keeping separate drafts', async () => {
+  const local = { ...doc, built_in: false, level: 'institution' };
+  mockFetch({ 'GET /api/policies': [local, { ...local, id: 2, title: '新增制度' }] });
+  const user = userEvent.setup();
+  renderWithProviders(<PolicyLibrary readOnly={false} />);
+  await screen.findByRole('button', { name: '企业与单位 · 2 份制度' });
+  expect(screen.getByRole('group', { name: /条款录入与上传表单/ })).toBeVisible();
+  const expand = screen.getByRole('button', { name: '全部展开' });
+  await user.click(expand);
+  const inputs = screen.getAllByRole('textbox', { name: '规则名称' });
+  expect(inputs).toHaveLength(2);
+  await user.type(inputs[0], '草稿甲');
+  await user.type(inputs[1], '草稿乙');
+  await user.type(screen.getByRole('textbox', { name: '制度名称' }), '上传草稿');
+  await user.click(screen.getByRole('button', { name: '全部收起' }));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await user.click(screen.getByRole('button', { name: /企业与单位/ }));
+  await user.click(screen.getByRole('button', { name: '新增制度' }));
+  expect(screen.getByRole('button', { name: '录入核对过的条款', expanded: false })).toBeVisible();
+  expect(screen.getByRole('button', { name: /上传本单位/, expanded: false })).toBeVisible();
+  await user.click(expand);
+  for (const value of ['草稿甲', '草稿乙', '上传草稿']) {
+    expect(screen.getByDisplayValue(value)).toBeVisible();
+  }
 });
